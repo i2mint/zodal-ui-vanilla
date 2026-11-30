@@ -52,6 +52,13 @@ export interface ItemViewProps {
    */
   shareScope?: object;
   /**
+   * Resolve an operation's declared `icon` name to a node (an inline SVG, an emoji). Return
+   * `undefined` for no icon. Default: no icons, every operation is drawn as its label. With an
+   * icon, the button is named by `aria-label` (the label); a destructive operation keeps its
+   * visible label next to the icon, so it is never an icon alone.
+   */
+  icons?: (name: string) => Node | string | undefined;
+  /**
    * Called when the item itself (outside its buttons) is clicked or activated with Enter. Return
    * the promise of whatever opening takes (a fetch, a lazy route): the item shows it is opening.
    */
@@ -114,6 +121,10 @@ export interface CollectionViewProps extends Omit<ItemViewProps, 'item' | 'selec
 
 /** Styles for skeleton rows, a refreshing view, the Reorder buttons and screen-reader-only text. */
 export const VIEW_LOAD_CSS = `
+.zodal-view-actions { display: flex; align-items: center; gap: 4px; position: relative; }
+.zodal-button[data-icon-only] { min-width: 36px; min-height: 36px; display: inline-flex; align-items: center; justify-content: center; }
+.zodal-more > summary { list-style: none; cursor: pointer; min-width: 36px; min-height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius, 6px); }
+.zodal-more-menu { position: absolute; right: 0; z-index: 10; display: flex; flex-direction: column; min-width: 10rem; padding: 4px; border: 1px solid var(--border, #ccc); border-radius: var(--radius, 6px); background: var(--background, Canvas); color: var(--foreground, CanvasText); }
 .zodal-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .zodal-skeleton { background: var(--zodal-skeleton, rgba(127,127,127,.18)); border-radius: 4px; height: 1em; margin: 4px 0; }
 .zodal-skeleton-label { width: 55%; }
@@ -215,25 +226,39 @@ function operationButtons(
   run: (op: ViewOperationConfig) => unknown,
   share: { scope: object; prefix: string },
   status?: { source: OperationStatusSource; itemId?: string },
+  icons?: ItemViewProps['icons'],
 ): HTMLElement | null {
   if (ops.length === 0) return null;
+  const draw = (op: ViewOperationConfig): HTMLElement => {
+    const icon = op.icon !== undefined ? icons?.(op.icon) : undefined;
+    const iconOnly = icon !== undefined && op.variant !== 'destructive';
+    const tip = op.keyboardShortcut ? `${op.label} (${op.keyboardShortcut})` : iconOnly ? op.label : undefined;
+    const button = el('button', {
+      type: 'button',
+      class: 'zodal-button',
+      'data-operation': op.name,
+      'data-variant': op.variant ?? 'default',
+      'data-confirm': op.confirm ? 'true' : undefined,
+      'data-icon-only': iconOnly ? 'true' : undefined,
+      'aria-label': iconOnly ? op.label : undefined,
+      title: tip,
+    }, ...(icon === undefined ? [op.label] : iconOnly ? [icon] : [icon, op.label]));
+    wirePress(button, () => run(op), {
+      stopPropagation: true,
+      share: { scope: share.scope, key: `${share.prefix}${op.name}` },
+      ...(status ? { status: { source: status.source, key: operationKey(op.name, status.itemId) } } : {}),
+    });
+    return button;
+  };
+  const onBar = ops.filter((o) => o.placement !== 'menu');
+  const inMenu = ops.filter((o) => o.placement === 'menu');
   return el('div', { class: 'zodal-view-actions' },
-    ...ops.map((op) => {
-      const button = el('button', {
-        type: 'button',
-        class: 'zodal-button',
-        'data-operation': op.name,
-        'data-variant': op.variant ?? 'default',
-        'data-confirm': op.confirm ? 'true' : undefined,
-        title: op.keyboardShortcut ? `${op.label} (${op.keyboardShortcut})` : undefined,
-      }, op.label);
-      wirePress(button, () => run(op), {
-        stopPropagation: true,
-        share: { scope: share.scope, key: `${share.prefix}${op.name}` },
-        ...(status ? { status: { source: status.source, key: operationKey(op.name, status.itemId) } } : {}),
-      });
-      return button;
-    }),
+    ...onBar.map(draw),
+    inMenu.length
+      ? el('details', { class: 'zodal-more', 'data-role': 'more' },
+          el('summary', { 'aria-label': 'More actions', title: 'More actions' }, '\u22ef'),
+          el('div', { class: 'zodal-more-menu', role: 'group' }, ...inMenu.map(draw)))
+      : null,
   );
 }
 
@@ -313,6 +338,7 @@ export function renderListItem(props: ItemViewProps): HTMLElement {
         (op) => onOperation(op, item),
         { scope: props.shareScope ?? config, prefix: `item:${itemId(item, config)}:` },
         props.operationStatus ? { source: props.operationStatus, itemId: itemId(item, config) } : undefined,
+        props.icons,
       )
     : null;
   return wire(
@@ -335,6 +361,7 @@ export function renderGridCard(props: ItemViewProps): HTMLElement {
         (op) => onOperation(op, item),
         { scope: props.shareScope ?? config, prefix: `item:${itemId(item, config)}:` },
         props.operationStatus ? { source: props.operationStatus, itemId: itemId(item, config) } : undefined,
+        props.icons,
       )
     : null;
   return wire(
@@ -395,6 +422,7 @@ export function renderCollectionView(props: CollectionViewProps): HTMLElement {
       (op) => onCollectionOperation(op, config.operations.selection.includes(op) ? selected : []),
       { scope: props.shareScope ?? config, prefix: 'collection:' },
       props.operationStatus ? { source: props.operationStatus } : undefined,
+      props.icons,
     );
     if (toolbar) {
       toolbar.className = 'zodal-view-toolbar';
