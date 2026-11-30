@@ -48,6 +48,8 @@ export interface ViewOperationConfig {
   variant?: string;
   confirm?: boolean | { title: string; message: string; confirmLabel?: string; cancelLabel?: string; variant?: string };
   keyboardShortcut?: string;
+  /** `'bar'` draws it on the toolbar or row, `'menu'` in the overflow menu; unset: on the bar. */
+  placement?: 'bar' | 'menu';
   builtin: boolean;
 }
 

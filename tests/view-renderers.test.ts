@@ -162,3 +162,46 @@ describe('groupItems (local copy of @zodal/ui)', () => {
     expect(groupItems(items, tags).map((g) => [g.id, g.items.length])).toEqual([['tags:loud', 1], [groupId('tags', null), 2]]);
   });
 });
+
+describe('operation icons and placement (zodal#165)', () => {
+  const withOps = (item: ViewConfig['operations']['item']) => config('list', { operations: { item, selection: [], collection: [] } });
+  const ops = [
+    { name: 'edit', label: 'Edit', icon: 'pencil', builtin: true },
+    { name: 'delete', label: 'Delete', icon: 'trash', variant: 'destructive', builtin: true },
+    { name: 'share', label: 'Share', placement: 'menu' as const, builtin: false },
+  ];
+  const item = { id: '1', name: 'Oboe' };
+  const icons = (n: string) => (n === 'pencil' ? '✎' : n === 'trash' ? '🗑' : undefined);
+
+  it('without an icon resolver output is unchanged: labels, no aria-label', () => {
+    const li = renderListItem({ item, config: withOps(ops.slice(0, 2) as any), onOperation: () => {} });
+    expect(li.querySelector('[data-operation=edit]')!.textContent).toBe('Edit');
+    expect(li.querySelector('[aria-label]')?.getAttribute('aria-label')).not.toBe('Edit');
+  });
+  it('an icon resolver gives an icon button named by its label; destructive keeps its visible label', () => {
+    const li = renderListItem({ item, config: withOps(ops as any), onOperation: () => {}, icons });
+    const edit = li.querySelector('[data-operation=edit]')!;
+    expect(edit.getAttribute('aria-label')).toBe('Edit');
+    expect(edit.textContent).toBe('✎');
+    const del = li.querySelector('[data-operation=delete]')!;
+    expect(del.getAttribute('aria-label')).toBeNull();
+    expect(del.textContent).toContain('Delete');
+  });
+  it('placement menu moves an operation into the overflow menu', () => {
+    const li = renderListItem({ item, config: withOps(ops as any), onOperation: () => {}, icons });
+    expect(li.querySelector('.zodal-view-actions > [data-operation=share]')).toBeNull();
+    expect(li.querySelector('.zodal-more [data-operation=share]')).not.toBeNull();
+    expect(li.querySelector('.zodal-more summary')!.getAttribute('aria-label')).toBe('More actions');
+  });
+});
+
+describe('theme tokens (zodal#165)', () => {
+  it('the menu styles read the shared tokens with fallbacks, and carry no bare colours', async () => {
+    const { VIEW_LOAD_CSS } = await import('../src/renderers/view-renderers.js');
+    const menu = VIEW_LOAD_CSS.split('\n').filter((l) => l.includes('.zodal-more'));
+    const joined = menu.join('\n');
+    for (const t of ['--background', '--foreground', '--border', '--radius']) expect(joined).toContain(`var(${t},`);
+    // two token sets resolve through the same rules: nothing outside var() fallbacks names a colour
+    expect(joined.replace(/var\([^)]*\)/g, '')).not.toMatch(/#[0-9a-f]{3,6}|rgb\(/i);
+  });
+});

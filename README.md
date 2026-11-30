@@ -199,6 +199,12 @@ A fieldset draws its children through the `registry` you pass in its props (so y
 
 The `OptionsFormField` type is declared here structurally (`src/options-form-types.ts`), like `ViewConfig`. Classes: `.zodal-fieldset`, `.zodal-code-note`.
 
+## Operation icons, overflow menu and theme tokens
+
+Operations are drawn as their labels. Pass `icons: (name) => node | undefined` to a view renderer to draw an operation's declared `icon` as an icon button named by its label (`aria-label`, and a `title` tooltip); a `destructive` operation keeps its visible label next to the icon, so it is never an icon alone. An operation with `placement: 'menu'` goes into a `<details class="zodal-more">` overflow menu.
+
+The new rules read the shadcn/ui token names, with fallbacks: `--background`, `--foreground`, `--border`, `--radius`. Set them once and a shadcn or tweakcn theme applies.
+
 ## Styling
 
 All elements use `.zodal-*` CSS class names. Style them however you want:
