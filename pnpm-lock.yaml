@@ -9,11 +9,11 @@ importers:
   .:
     devDependencies:
       '@zodal/core':
-        specifier: ^0.2.0
-        version: 0.2.0(zod@4.3.6)
+        specifier: ^0.2.6
+        version: 0.2.6(zod@4.3.6)
       '@zodal/ui':
-        specifier: ^0.2.0
-        version: 0.2.0(zod@4.3.6)
+        specifier: ^0.2.6
+        version: 0.2.6(zod@4.3.6)
       jsdom:
         specifier: ^26.0.0
         version: 26.1.0
@@ -672,15 +672,15 @@ packages:
   '@vitest/spy@5.1.2':
     resolution: {integrity: sha512-PQl0/3+p9GaY71+MHywN6oyHfLhVDD5kcbm7oNRldA2F0ExMU3S8RQdnpteJ9gFAdK5P6KCgE6LqCpUgy57KzA==}
 
-  '@zodal/core@0.2.0':
-    resolution: {integrity: sha512-FYZ6DNQMz9z4j+6aEjw/hrJKlnlpznBe88Z/qca5cEVkkVh3jaeQPZo22ROgimI5qWWz7UQmXduBtRoNncDUgw==}
+  '@zodal/core@0.2.6':
+    resolution: {integrity: sha512-Uarr4vngJZHCEM0WN/5XQMQfVMRvYRKj30WDeUCAQ9MRJfN8CEIbsuXRUqgYA/S23YEHsPLbGhPo4ilgUcDePA==}
     peerDependencies:
-      zod: ^3.24.0 || ^4.0.0
+      zod: ^4.0.0
 
-  '@zodal/ui@0.2.0':
-    resolution: {integrity: sha512-b7pv/y2kPIf8vR9SMVd9e4tJy/3hhQj2BAc+9n2d3CtIFVvRauB2IkbUaMZrDWva7W0X1U6CaLVOE+jxtrCEyw==}
+  '@zodal/ui@0.2.6':
+    resolution: {integrity: sha512-jTA+HrsPDXNPgP0onrbmuEcstnbR4ZNMUEw82Dh24MtxAPq3gS79e6DHlt9SBZHp36GbZCn1msjGdhy0CrCy1g==}
     peerDependencies:
-      zod: ^3.24.0 || ^4.0.0
+      zod: ^4.0.0
 
   acorn@8.16.0:
     resolution: {integrity: sha512-UVJyE9MttOsBQIDKw1skb9nAwQuR5wuGD3+82K6JgJlm/Y+KI92oNsMNGZCYdDsVtRHSak0pcV5Dno5+4jh9sw==}
@@ -1543,13 +1543,13 @@ snapshots:
 
   '@vitest/spy@5.1.2': {}
 
-  '@zodal/core@0.2.0(zod@4.3.6)':
+  '@zodal/core@0.2.6(zod@4.3.6)':
     dependencies:
       zod: 4.3.6
 
-  '@zodal/ui@0.2.0(zod@4.3.6)':
+  '@zodal/ui@0.2.6(zod@4.3.6)':
     dependencies:
-      '@zodal/core': 0.2.0(zod@4.3.6)
+      '@zodal/core': 0.2.6(zod@4.3.6)
       zod: 4.3.6
 
   acorn@8.16.0: {}
