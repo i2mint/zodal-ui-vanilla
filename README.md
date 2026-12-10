@@ -348,6 +348,10 @@ pnpm test        # Run tests
 pnpm typecheck   # TypeScript check
 ```
 
+## Media cells
+
+A content field whose `ContentRef` has an `audio/*` or `video/*` MIME type and a `url` is drawn as an inline player (`preload="none"`, one playing at a time); images are thumbnails, anything else a download link. For a richer player, register a cell renderer above `PRIORITY.LIBRARY`.
+
 ## License
 
 MIT
