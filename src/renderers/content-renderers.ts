@@ -60,13 +60,15 @@ function contentCell({ value, config }: CellProps): HTMLElement {
         controls: true,
         // Nothing is fetched until play: a table of fifty recordings costs no bandwidth.
         preload: 'none',
-        'aria-label': config.header ?? ref.field,
+        'aria-label': config.header || ref.field,
         'data-zodal-media': '',
         class: 'zodal-cell zodal-cell-content zodal-content-media',
         style: kind === 'audio' ? { width: '14rem', maxWidth: '100%', height: '32px' } : { width: '10rem', maxWidth: '100%', maxHeight: '96px' },
         playsinline: kind === 'video' ? true : undefined,
       });
       player.addEventListener('play', () => pauseOtherPlayers(player));
+      // A row with its own click handler must not open when someone presses play.
+      player.addEventListener('click', (e) => e.stopPropagation());
       return player;
     }
 
