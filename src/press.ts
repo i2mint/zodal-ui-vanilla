@@ -113,7 +113,7 @@ function paint(element: HTMLElement, s: Readonly<ActionFeedbackState<unknown>>):
 }
 
 /** Controls inside a pressable press themselves, not the pressable around them. */
-const OWN_PRESS = '[data-zodal-press], button, a[href], input, select, textarea, label, [contenteditable]';
+const OWN_PRESS = '[data-zodal-press], button, a[href], input, select, textarea, label, audio, video, [contenteditable]';
 
 /**
  * Give `element` press feedback and run `action` on each press (unless one is in flight).

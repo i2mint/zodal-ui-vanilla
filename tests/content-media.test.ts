@@ -1,6 +1,6 @@
 /** Audio and video content cells play in place (zodal#114). */
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { contentCellRenderers } from '../src/index.js';
+import { contentCellRenderers, wirePress } from '../src/index.js';
 
 const draw = (ref: object) => {
   const cell = contentCellRenderers[0]!.renderer({ value: ref, config: {} as any, row: {} }) as HTMLElement;
@@ -35,15 +35,15 @@ describe('media content cells', () => {
     second.pause = vi.fn();
     run(() => second.dispatchEvent(new Event('play', { bubbles: true })));
     expect(first.pause).toHaveBeenCalled();
-    expect(second.pause).not.toHaveBeenCalled();
-  });
-
-  it('a click on the player does not reach the row', () => {
-    const onRow = vi.fn();
-    const player = draw(ref('audio/mpeg')) as HTMLElement;
-    document.body.addEventListener('click', onRow);
-    run(() => player.click());
-    document.body.removeEventListener('click', onRow);
-    expect(onRow).not.toHaveBeenCalled();
+    expect(second.pause).not.toHaveBeenCalled  it('a press on the player is not a press on the row around it', () => {
+    const open = vi.fn();
+    const row = document.body.appendChild(document.createElement('div'));
+    const player = draw(ref('audio/mpeg'));
+    row.appendChild(player);
+    wirePress(row, open);
+    player.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    expect(row.hasAttribute('data-pressed')).toBe(false);
+    player.click();
+    expect(open).not.toHaveBeenCalled();
   });
 });
