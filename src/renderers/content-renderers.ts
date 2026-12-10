@@ -1,7 +1,8 @@
 /**
  * Content-aware renderers for bifurcated collections.
  *
- * Cell: download link or image thumbnail (based on ContentRef)
+ * Cell: image thumbnail, inline audio / video player, else a download link (based on
+ * ContentRef). For a richer player, register a renderer above `PRIORITY.LIBRARY`.
  * Form: file upload input with accept/maxSize
  */
 
@@ -13,6 +14,19 @@ import type { CellProps, FormFieldProps } from '../types.js';
 /** Check if a value is a ContentRef (matches @zodal/core isContentRef). */
 function isContentRef(value: unknown): value is { _tag: 'ContentRef'; field: string; itemId: string; url?: string; mimeType?: string; size?: number } {
   return typeof value === 'object' && value !== null && '_tag' in value && (value as any)._tag === 'ContentRef';
+}
+
+/** `'audio'` or `'video'` for a playable MIME type, else `undefined`. */
+function mediaKind(mimeType: string | undefined): 'audio' | 'video' | undefined {
+  const type = mimeType?.split('/')[0];
+  return type === 'audio' || type === 'video' ? type : undefined;
+}
+
+/** One inline player at a time: starting one pauses the others in the same document. */
+function pauseOtherPlayers(playing: Element): void {
+  playing.ownerDocument.querySelectorAll<HTMLMediaElement>('[data-zodal-media]').forEach((other) => {
+    if (other !== playing && !other.paused) other.pause();
+  });
 }
 
 // ============================================================================
@@ -36,6 +50,26 @@ function contentCell({ value, config }: CellProps): HTMLElement {
           style: { maxHeight: '32px', maxWidth: '64px', objectFit: 'cover', borderRadius: '4px' },
         }),
       );
+    }
+
+    // Inline player for audio and video
+    const kind = mediaKind(ref.mimeType);
+    if (kind && ref.url) {
+      const player = el(kind, {
+        src: ref.url,
+        controls: true,
+        // Nothing is fetched until play: a table of fifty recordings costs no bandwidth.
+        preload: 'none',
+        'aria-label': ref.field,
+        'data-zodal-media': '',
+        class: 'zodal-cell zodal-cell-content zodal-content-media',
+        style: kind === 'audio' ? { width: '14rem', maxWidth: '100%', height: '32px' } : { width: '10rem', maxWidth: '100%', maxHeight: '96px' },
+        playsinline: kind === 'video' ? true : undefined,
+      });
+      player.addEventListener('play', () => pauseOtherPlayers(player));
+      // Pressing the player must not open the row around it.
+      player.addEventListener('click', (e) => e.stopPropagation());
+      return player;
     }
 
     // Download link for other types
