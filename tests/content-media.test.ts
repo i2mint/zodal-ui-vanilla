@@ -35,7 +35,10 @@ describe('media content cells', () => {
     second.pause = vi.fn();
     run(() => second.dispatchEvent(new Event('play', { bubbles: true })));
     expect(first.pause).toHaveBeenCalled();
-    expect(second.pause).not.toHaveBeenCalled  it('a press on the player is not a press on the row around it', () => {
+    expect(second.pause).not.toHaveBeenCalled();
+  });
+
+  it('a press on the player is not a press on the row around it', () => {
     const open = vi.fn();
     const row = document.body.appendChild(document.createElement('div'));
     const player = draw(ref('audio/mpeg'));
