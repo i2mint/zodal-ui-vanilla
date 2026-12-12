@@ -1,0 +1,12 @@
+@zodal/ui-vanilla
+Copyright (c) Thor Whalen
+
+This package is licensed under the MIT License (see LICENSE).
+
+dist/labelled-rows.iife.js bundles the label and swipe logic of @zodal/ui
+(https://github.com/i2mint/zodal, packages/ui/src/logic), which is licensed under the
+Apache License, Version 2.0. A copy of that licence is in LICENSES/Apache-2.0.txt.
+Its notice:
+
+    zodal
+    Copyright 2026 Thor Whalen

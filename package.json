@@ -1,6 +1,6 @@
 {
   "name": "@zodal/ui-vanilla",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "zodal UI renderer package for vanilla HTML/JS DOM elements",
   "type": "module",
   "main": "dist/index.cjs",
@@ -11,26 +11,29 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
-    }
+    },
+    "./labelled-rows.iife.js": "./dist/labelled-rows.iife.js"
   },
   "publishConfig": {
     "access": "public"
   },
   "files": [
-    "dist"
+    "dist",
+    "NOTICE",
+    "LICENSES"
   ],
   "scripts": {
-    "build": "tsup",
+    "build": "tsup && node scripts/check-iife.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
   "peerDependencies": {
     "@zodal/core": "^0.2.6",
-    "@zodal/ui": "^0.2.6"
+    "@zodal/ui": "^0.2.7"
   },
   "devDependencies": {
     "@zodal/core": "^0.2.6",
-    "@zodal/ui": "^0.2.6",
+    "@zodal/ui": "^0.2.7",
     "jsdom": "^26.0.0",
     "tsup": "^8.0.0",
     "typescript": "^5.7.0",
