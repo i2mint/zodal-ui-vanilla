@@ -160,12 +160,12 @@ Rows that can be archived, saved or labelled, by a swipe, a menu or a key, and n
 ```ts
 import { createLabelledRows } from '@zodal/ui-vanilla';
 
-const rows = createLabelledRows({ save: (id, labels) => store.setLabels(id, labels), onChange: () => redraw() });
+const rows = createLabelledRows({ save: (id, labels) => store.setLabels(id, labels), onChange: () => { rows.closeAll(); redraw(); } });
 list.append(rows.wrapRow(item.id, renderRow(item), { title: item.title }));
 toolbar.append(rows.filter(ids)); // Inbox · Archive · Saved · All, with counts
 ```
 
-The default scheme is Archive (Done, Stale, Filed, Noise) and Saved (Pinned, Follow up); pass your own families with `scheme`. With no bundler, load `dist/labelled-rows.iife.js` (about 32 KB, no Zod), which defines `ZodalLabelledRows`. The options, the keys, the styling properties and the accessibility contract: [docs/labelled-rows.md](docs/labelled-rows.md).
+The default scheme is Archive (Done, Stale, Filed, Noise) and Saved (Pinned, Follow up); pass your own families with `scheme`. With no bundler, load `dist/labelled-rows.iife.js` (about 39 KB, no Zod), which defines `ZodalLabelledRows`. `apply`, `remove` and `toggle` take one id or several (one change, one undo). The options, the keys, the styling properties and the accessibility contract: [docs/labelled-rows.md](docs/labelled-rows.md).
 
 ## Feedback on every press (on by default)
 

@@ -21,7 +21,7 @@ function size(root: HTMLElement): void {
 let clock = 0;
 function pointer(target: Element, type: string, x: number, y = 20, pointerType = 'touch'): void {
   clock += 16;
-  const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0 });
+  const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: type === 'pointerup' ? 0 : 1 });
   Object.defineProperties(event, {
     pointerId: { value: 1 },
     pointerType: { value: pointerType },
@@ -247,7 +247,7 @@ describe('openLabelSheet', () => {
     expect(el.querySelector('[data-section="end"]')!.querySelectorAll('.zodal-sheet-item')).toHaveLength(1);
     expect(el.querySelector('[data-section="actions"] [data-action="purge"]')).toBeNull();
     items[items.length - 1]!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ id: 'purge' }));
+    expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ id: 'purge' }), expect.anything());
   });
 
   it('shows one "New label" row, which becomes the field when pressed', () => {
@@ -323,7 +323,7 @@ describe('openLabelSheet', () => {
   it('runs a host action and closes', () => {
     const { el, onAction } = open();
     el.querySelector<HTMLElement>('[data-action="copy"]')!.click();
-    expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ id: 'copy' }));
+    expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ id: 'copy' }), expect.anything());
     expect(el.isConnected).toBe(false);
   });
 
@@ -373,7 +373,7 @@ describe('createLabelledRows', () => {
     expect(rows.labelsOf('a')).toEqual(['archive']);
     expect(said).toEqual(['Archived']);
     expect(saved).toEqual([['a', ['archive']]]);
-    expect(changed).toHaveBeenCalledWith(expect.objectContaining({ id: 'a', via: 'key', message: 'Archived' }));
+    expect(changed).toHaveBeenCalledWith(expect.objectContaining({ changes: [expect.objectContaining({ id: 'a' })], via: 'key', message: 'Archived' }));
     expect(offers).toHaveLength(1);
     offers[0]!.undo();
     expect(rows.labelsOf('a')).toEqual([]);
@@ -482,6 +482,10 @@ describe('createLabelledRows', () => {
     key(outside, 'e');
     key(field, 'e');
     key(row, 'e', { ctrlKey: true });
+    key(row, 'E', { shiftKey: true });
+    key(row, 'e', { repeat: true });
+    key(row, 'e', { isComposing: true });
+    row.dispatchEvent(new Event('keydown', { bubbles: true })); // a keydown with no key (autofill) must not throw
     expect(rows.labelsOf('a')).toEqual([]);
     key(row, 'e');
     expect(rows.labelsOf('a')).toEqual(['archive']);
@@ -533,7 +537,7 @@ describe('createLabelledRows', () => {
     row.remove();
   });
 
-  it('forgets the undo of an item whose labels were replaced from outside', () => {
+  it('undoes nothing when fresh data already replaced what the change added', () => {
     const { rows, said } = setup();
     rows.apply('a', 'archive');
     rows.setLabels('a', ['saved']);
@@ -547,6 +551,130 @@ describe('createLabelledRows', () => {
     const onRowAction = vi.fn();
     const { rows } = setup({ rowActions: () => [{ id: 'copy-ref', name: 'Copy reference' }], onRowAction });
     rows.openMenu('a', { title: 'Row A' }).element.querySelector<HTMLElement>('[data-action="copy-ref"]')!.click();
-    expect(onRowAction).toHaveBeenCalledWith('a', expect.objectContaining({ id: 'copy-ref' }));
+    expect(onRowAction).toHaveBeenCalledWith('a', expect.objectContaining({ id: 'copy-ref' }), expect.anything());
+  });
+});
+
+describe('what the reviews proved', () => {
+  function rowsWith(extra: Parameters<typeof createLabelledRows>[0] = {}) {
+    const offers: UndoOffer[] = [];
+    const changed = vi.fn();
+    const rows = createLabelledRows({ labels: { a: [], b: [], c: ['urgent'] }, offerUndo: (o) => offers.push(o), announce: () => {}, onChange: changed, ...extra });
+    return { rows, offers, changed };
+  }
+
+  it("a toast's Undo takes back its own change, not the newest one", () => {
+    const { rows, offers } = rowsWith();
+    rows.apply('a', 'archive');
+    rows.apply('b', 'archive');
+    offers[0]!.undo();
+    expect(rows.labelsOf('a')).toEqual([]);
+    expect(rows.labelsOf('b')).toEqual(['archive']);
+    expect(rows.undo()).toBe(true);
+    expect(rows.labelsOf('b')).toEqual([]);
+  });
+
+  it('labels several items as one change, with one toast and one undo', () => {
+    const { rows, offers, changed } = rowsWith();
+    const done = rows.apply(['a', 'b', 'c'], 'archive', { message: '3 archived' })!;
+    expect(done.changes.map((x) => x.id)).toEqual(['a', 'b', 'c']);
+    expect(offers.map((o) => o.message)).toEqual(['3 archived']);
+    expect(changed).toHaveBeenCalledTimes(1);
+    expect(rows.undo()).toBe(true);
+    expect([rows.labelsOf('a'), rows.labelsOf('b'), rows.labelsOf('c')]).toEqual([[], [], ['urgent']]);
+  });
+
+  it('keeps undo when fresh data brings the same labels', () => {
+    const { rows } = rowsWith();
+    rows.apply('a', 'archive');
+    rows.setLabels('a', ['archive']);
+    expect(rows.undo()).toBe(true);
+    expect(rows.labelsOf('a')).toEqual([]);
+  });
+
+  it('a typed label is put on, never taken off', () => {
+    const onToggle = vi.fn();
+    const sheet = openLabelSheet({ scheme: TRIAGE_LABEL_SCHEME, labels: ['urgent', 'archive/done'], title: 'Row', onToggle });
+    const type = (text: string, group?: string) => {
+      sheet.element.querySelector<HTMLElement>('[data-new]')?.click();
+      const form = sheet.element.querySelector('form')!;
+      form.querySelector('input')!.value = text;
+      if (group !== undefined) form.querySelector('select')!.value = group;
+      form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    };
+    type('Urgent');
+    expect(onToggle).not.toHaveBeenCalled(); // the item holds it: nothing to do, and certainly not a removal
+    const again = openLabelSheet({ scheme: TRIAGE_LABEL_SCHEME, labels: ['archive/done'], title: 'Row', onToggle });
+    again.element.querySelector<HTMLElement>('[data-new]')!.click();
+    const form = again.element.querySelector('form')!;
+    form.querySelector('input')!.value = 'done';
+    form.querySelector('select')!.value = 'archive';
+    form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    expect(onToggle).not.toHaveBeenCalled();
+    expect(form.querySelector('input')!.getAttribute('maxlength')).toBe('40');
+  });
+
+  it('hands a host action a way to show its result in place, and closeAll can leave the menu', () => {
+    const rows = createLabelledRows({
+      labels: { a: [] },
+      announce: () => {},
+      rowActions: () => [{ id: 'copy', name: 'Copy text', keepOpen: true }],
+      onRowAction: (_id, _action, handle) => { handle.setText('Copied'); rows.closeAll({ sheet: false }); },
+    });
+    const sheet = rows.openMenu('a', { title: 'Row A' });
+    sheet.element.querySelector<HTMLElement>('[data-action="copy"]')!.click();
+    expect(sheet.element.isConnected).toBe(true);
+    expect(sheet.element.querySelector('[data-action="copy"] .zodal-sheet-text')!.textContent).toBe('Copied');
+    rows.closeAll();
+    expect(sheet.element.isConnected).toBe(false);
+  });
+
+  it('ends the gesture when the finger is lifted outside the row', () => {
+    const onAction = vi.fn();
+    const content = document.createElement('button');
+    const row = createSwipeRow(content, { trailing: TRAILING, onAction, mouse: true });
+    document.body.appendChild(row.element);
+    size(row.element);
+    drag(row.element, [280, 200], 'mouse');
+    expect(row.element.hasAttribute('data-dragging')).toBe(true);
+    pointer(document.body, 'pointerup', 200, 20, 'mouse'); // released over something else
+    expect(row.element.hasAttribute('data-dragging')).toBe(false);
+    pointer(content, 'pointermove', 20, 20, 'mouse'); // hovering afterwards moves nothing
+    expect(row.element.hasAttribute('data-dragging')).toBe(false);
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
+  it('a mouse move with no button down ends a drag whose release was never heard', () => {
+    const content = document.createElement('button');
+    const row = createSwipeRow(content, { trailing: TRAILING, onAction: vi.fn(), mouse: true });
+    document.body.appendChild(row.element);
+    size(row.element);
+    drag(row.element, [280, 200], 'mouse');
+    const move = new MouseEvent('pointermove', { bubbles: true, clientX: 100, clientY: 20, buttons: 0 });
+    Object.defineProperties(move, { pointerId: { value: 1 }, pointerType: { value: 'mouse' }, isPrimary: { value: true } });
+    content.dispatchEvent(move);
+    expect(row.element.hasAttribute('data-dragging')).toBe(false);
+  });
+
+  it('holds no reference to a wrapped row, and closeAll still closes the open one', () => {
+    const { rows } = rowsWith();
+    const element = rows.wrapRow('a', document.createElement('button'), { title: 'Row A' });
+    document.body.appendChild(element);
+    size(element);
+    drag(element, [280, 200, 150]);
+    release(element, 150);
+    expect(element.getAttribute('data-open')).toBe('trailing');
+    rows.closeAll();
+    expect(element.hasAttribute('data-open')).toBe(false);
+  });
+
+  it('says its own words in another language', () => {
+    const said: string[] = [];
+    const rows = createLabelledRows({ labels: { a: ['urgent'], b: [] }, announce: (m) => said.push(m), messages: { removed: '{name} retiré', many: '{count} éléments : {text}', more: 'Plus' } });
+    rows.remove('a', 'urgent');
+    rows.apply(['a', 'b'], 'archive');
+    expect(said).toEqual(['Urgent retiré', '2 éléments : Archived']);
+    const element = rows.wrapRow('b', document.createElement('button'), { title: 'B' });
+    expect(element.querySelector('[data-kind="more"]')!.textContent).toBe('Plus');
   });
 });

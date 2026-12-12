@@ -15,6 +15,7 @@
  */
 
 import {
+  MAX_LABEL_LENGTH,
   familyOptions,
   freeLabelOptions,
   hasLabel,
@@ -26,7 +27,7 @@ import {
 } from '@zodal/ui/logic';
 import { el, uniqueId } from '../dom.js';
 import { DEFAULT_LABELLED_MESSAGES, type LabelledMessages } from './messages.js';
-import { installLabelledStyles } from './styles.js';
+import { SHEET_WIDE_PX, installLabelledStyles } from './styles.js';
 
 /** An action of the host's own in the row menu (copy the text, open the item, delete for good). */
 export interface RowAction {
@@ -37,10 +38,18 @@ export interface RowAction {
   hint?: string;
   /** `destructive` is drawn in the destructive colour and never as an icon alone. */
   variant?: 'default' | 'destructive';
-  /** Keep the sheet open after running (for an action that shows its own result in place). */
+  /** Keep the sheet open after running: the action shows its result in its own row (`handle.setText`). */
   keepOpen?: boolean;
   /** `end` puts the action last, alone after a divider: the place of one that cannot be taken lightly. */
   placement?: 'start' | 'end';
+}
+
+/** What a host's action is handed, to show its result where it was pressed. */
+export interface RowActionHandle {
+  /** Replace the pressed row's text ("Copied"). */
+  setText(text: string): void;
+  /** Close the menu (for a `keepOpen` action, when it is done). */
+  close(): void;
 }
 
 export interface LabelSheetOptions {
@@ -61,7 +70,7 @@ export interface LabelSheetOptions {
   actions?: RowAction[];
   /** Toggle a label: the family's general label, a specific one, or a free one. */
   onToggle: (labelId: string) => void;
-  onAction?: (action: RowAction) => void;
+  onAction?: (action: RowAction, handle: RowActionHandle) => void;
   onClose?: () => void;
   icons?: (name: string) => Node | string | undefined;
   messages?: Partial<LabelledMessages>;
@@ -69,8 +78,9 @@ export interface LabelSheetOptions {
   container?: HTMLElement;
 }
 
-/** From this width the menu is a panel, not a sheet from the bottom (the stylesheet's own breakpoint). */
-const WIDE = '(min-width: 640px)';
+const WIDE = `(min-width: ${SHEET_WIDE_PX}px)`;
+/** The room kept between an anchored panel and the window's edges. */
+const ANCHOR_EDGE_PX = 8;
 
 export interface LabelSheetHandle {
   element: HTMLDialogElement;
@@ -80,6 +90,7 @@ export interface LabelSheetHandle {
 export function openLabelSheet(options: LabelSheetOptions): LabelSheetHandle {
   const doc = options.container?.ownerDocument ?? document;
   installLabelledStyles(doc);
+  const view = doc.defaultView;
   const messages = { ...DEFAULT_LABELLED_MESSAGES, ...(options.messages ?? {}) };
   const { scheme, labels } = options;
   const inUse = [...(options.inUse ?? [])];
@@ -94,6 +105,9 @@ export function openLabelSheet(options: LabelSheetOptions): LabelSheetHandle {
   function close(): void {
     if (closed) return;
     closed = true;
+    view?.removeEventListener('resize', place);
+    view?.removeEventListener('pagehide', close);
+    doc.removeEventListener('scroll', place, true);
     if (typeof dialog.close === 'function' && dialog.open) dialog.close();
     dialog.remove();
     options.onClose?.();
@@ -147,7 +161,7 @@ export function openLabelSheet(options: LabelSheetOptions): LabelSheetHandle {
         autocomplete: 'off',
         autocapitalize: 'off',
         enterkeyhint: 'done',
-        maxlength: '60',
+        maxlength: String(MAX_LABEL_LENGTH),
       }) as HTMLInputElement;
       const wanted = groups.some((g) => g.id === options.focusFamily) ? options.focusFamily! : groups[0]!.id;
       const group = groups.length < 2 ? null : el('select', { 'aria-label': messages.labelGroup },
@@ -156,7 +170,8 @@ export function openLabelSheet(options: LabelSheetOptions): LabelSheetHandle {
         e.preventDefault();
         const familyId = (group ? group.value : wanted) || undefined;
         const result = resolveCustomLabel(scheme, input.value, familyId);
-        if (result.ok) return pick(result.id);
+        // A typed label is put on, never taken off: typing the name of one the item holds changes nothing.
+        if (result.ok) return hasLabel(labels, result.id) ? close() : pick(result.id);
         error.textContent = {
           empty: messages.labelEmpty,
           tooLong: messages.labelTooLong,
@@ -197,6 +212,8 @@ export function openLabelSheet(options: LabelSheetOptions): LabelSheetHandle {
   }
 
   function actionItem(action: RowAction): HTMLElement {
+    const text = el('span', { class: 'zodal-sheet-text' }, action.name, action.hint ? el('span', { class: 'zodal-sheet-hint' }, action.hint) : null);
+    const handle: RowActionHandle = { setText: (said) => { text.textContent = said; }, close };
     return el('button', {
       type: 'button',
       class: 'zodal-sheet-item',
@@ -204,9 +221,9 @@ export function openLabelSheet(options: LabelSheetOptions): LabelSheetHandle {
       'data-variant': action.variant,
       onClick: () => {
         if (!action.keepOpen) close();
-        options.onAction?.(action);
+        options.onAction?.(action, handle);
       },
-    }, icon(action.icon), el('span', { class: 'zodal-sheet-text' }, action.name, action.hint ? el('span', { class: 'zodal-sheet-hint' }, action.hint) : null));
+    }, icon(action.icon), text);
   }
 
   function actionSection(): HTMLElement | null {
@@ -229,10 +246,16 @@ export function openLabelSheet(options: LabelSheetOptions): LabelSheetHandle {
    * its right edge on the anchor's, never taller than the room: the row acted on stays in sight.
    */
   function place(): void {
-    const view = doc.defaultView;
     const anchor = options.anchor;
-    if (!view || !anchor || !anchor.isConnected || !view.matchMedia?.(WIDE).matches) return;
-    const edge = 8;
+    if (closed || !view || !anchor) return;
+    if (!anchor.isConnected || !view.matchMedia?.(WIDE).matches) {
+      // Back to a sheet (the window got narrow, or the control it hung from is gone).
+      dialog.removeAttribute('data-anchored');
+      for (const side of ['left', 'right', 'top', 'bottom', 'max-height']) dialog.style.removeProperty(side);
+      return;
+    }
+    const edge = ANCHOR_EDGE_PX;
+    const rtl = view.getComputedStyle(dialog).direction === 'rtl';
     const at = anchor.getBoundingClientRect();
     const below = view.innerHeight - at.bottom - edge;
     const above = at.top - edge;
@@ -242,7 +265,11 @@ export function openLabelSheet(options: LabelSheetOptions): LabelSheetHandle {
     dialog.style.maxHeight = `${Math.max(under ? below : above, 0)}px`;
     const width = dialog.offsetWidth;
     const height = dialog.offsetHeight;
-    dialog.style.left = `${Math.min(Math.max(at.right - width, edge), Math.max(view.innerWidth - width - edge, edge))}px`;
+    // Its end edge on the anchor's end edge: the right in left-to-right text, the left in right-to-left.
+    const wanted = rtl ? at.left : at.right - width;
+    dialog.style.left = `${Math.min(Math.max(wanted, edge), Math.max(view.innerWidth - width - edge, edge))}px`;
+    dialog.style.right = 'auto'; // or a right-to-left page keeps the dialog's own right: 0 and ignores left
+    dialog.style.bottom = 'auto';
     dialog.style.top = `${under ? at.bottom : Math.max(at.top - height, edge)}px`;
   }
 
@@ -267,7 +294,7 @@ export function openLabelSheet(options: LabelSheetOptions): LabelSheetHandle {
   dialog.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { e.preventDefault(); close(); return; }
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-    if ((e.target as Element).matches?.('input')) return;
+    if ((e.target as Element).matches?.('input, select, textarea')) return;
     const items = Array.from(dialog.querySelectorAll<HTMLElement>('.zodal-sheet-item'));
     const at = items.indexOf(doc.activeElement as HTMLElement);
     const next = items[(at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length];
@@ -278,6 +305,10 @@ export function openLabelSheet(options: LabelSheetOptions): LabelSheetHandle {
   if (typeof dialog.showModal === 'function') dialog.showModal();
   else dialog.setAttribute('open', '');
   place();
+  // The page can scroll or resize behind a panel, and a page put in the back-forward cache must not come back with it open.
+  view?.addEventListener('resize', place);
+  view?.addEventListener('pagehide', close);
+  doc.addEventListener('scroll', place, true);
   const first = options.focusFamily !== undefined
     ? dialog.querySelector<HTMLElement>(`[data-family="${options.focusFamily}"] .zodal-sheet-item`)
     : dialog.querySelector<HTMLElement>('.zodal-sheet-item');

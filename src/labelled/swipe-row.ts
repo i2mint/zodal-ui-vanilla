@@ -97,7 +97,16 @@ function watchDocument(doc: Document): void {
   doc.addEventListener('keydown', (e) => { if (e.key === 'Escape') openRows.get(doc)?.close(); });
 }
 
-const NO_SWIPE = 'input, textarea, select, [contenteditable], [data-no-swipe]';
+/** A press that starts on one of these is theirs: the row does not follow it. Mark anything else with `data-no-swipe`. */
+const NO_SWIPE = 'input, textarea, select, audio, video, [role="slider"], [contenteditable], [data-no-swipe]';
+
+/** How long after a drag's release its click is still swallowed. */
+const CLICK_SWALLOW_MS = 350;
+
+/** Close the row that is latched open in this document, if any (before a host redraws its list). */
+export function closeOpenSwipeRow(doc: Document = document): void {
+  openRows.get(doc)?.close();
+}
 
 export function createSwipeRow(content: HTMLElement, options: SwipeRowOptions): SwipeRowHandle {
   const doc = content.ownerDocument;
@@ -200,10 +209,23 @@ export function createSwipeRow(content: HTMLElement, options: SwipeRowOptions): 
     if (started.phase !== 'pending') return;
     pointer = e.pointerId;
     state = started;
+    follow(true);
+  }
+
+  /**
+   * While a press is being followed, its moves and its end are heard on the document: a release
+   * outside the row (before the row captured the pointer) must still end the gesture.
+   */
+  function follow(on: boolean): void {
+    const change = on ? doc.addEventListener.bind(doc) : doc.removeEventListener.bind(doc);
+    change('pointermove', onMove as EventListener, true);
+    change('pointerup', onUp as EventListener, true);
+    change('pointercancel', onCancel as EventListener, true);
   }
 
   function onMove(e: PointerEvent): void {
     if (e.pointerId !== pointer) return;
+    if (e.pointerType === 'mouse' && e.buttons === 0) { onCancel(e); return; } // the button came up where nothing heard it
     const was = state.phase;
     state = swipeMove(state, { x: e.clientX, y: e.clientY, t: e.timeStamp }, geometry, settings);
     if (state.phase === 'dragging') {
@@ -217,9 +239,10 @@ export function createSwipeRow(content: HTMLElement, options: SwipeRowOptions): 
   function onUp(e: PointerEvent): void {
     if (e.pointerId !== pointer) return;
     pointer = null;
+    follow(false);
     const dragged = state.phase === 'dragging';
     const wasOpen = state.restOffset !== 0;
-    const end = swipeEnd(state, geometry, settings);
+    const end = swipeEnd(state, geometry, settings, e.timeStamp);
     if (dragged) armClickSwallow();
     if (end.outcome === 'tap' && wasOpen) {
       // A tap on an open row closes it and does nothing else.
@@ -237,6 +260,7 @@ export function createSwipeRow(content: HTMLElement, options: SwipeRowOptions): 
   function onCancel(e: PointerEvent): void {
     if (e.pointerId !== pointer) return;
     pointer = null;
+    follow(false);
     settle(swipeCancel(state));
   }
 
@@ -247,7 +271,7 @@ export function createSwipeRow(content: HTMLElement, options: SwipeRowOptions): 
    */
   function armClickSwallow(): void {
     swallowClick = true;
-    setTimeout(() => { swallowClick = false; }, 350);
+    setTimeout(() => { swallowClick = false; }, CLICK_SWALLOW_MS);
   }
   function onClickCapture(e: Event): void {
     if (!swallowClick) return;
@@ -257,9 +281,7 @@ export function createSwipeRow(content: HTMLElement, options: SwipeRowOptions): 
   }
 
   root.addEventListener('pointerdown', onDown);
-  root.addEventListener('pointermove', onMove);
-  root.addEventListener('pointerup', onUp);
-  root.addEventListener('pointercancel', onCancel);
+  root.addEventListener('lostpointercapture', onCancel);
   root.addEventListener('click', onClickCapture, true);
 
   const handle: SwipeRowHandle = {
@@ -280,10 +302,10 @@ export function createSwipeRow(content: HTMLElement, options: SwipeRowOptions): 
     },
     destroy() {
       root.removeEventListener('pointerdown', onDown);
-      root.removeEventListener('pointermove', onMove);
-      root.removeEventListener('pointerup', onUp);
-      root.removeEventListener('pointercancel', onCancel);
+      root.removeEventListener('lostpointercapture', onCancel);
       root.removeEventListener('click', onClickCapture, true);
+      follow(false);
+      pointer = null;
       if (openRows.get(doc) === handle) openRows.delete(doc);
     },
   };

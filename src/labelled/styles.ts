@@ -14,6 +14,9 @@
 
 import { el } from '../dom.js';
 
+/** From this width (CSS px) the row's menu is a panel, not a sheet from the bottom. */
+export const SHEET_WIDE_PX = 640;
+
 export const LABELLED_CSS = `
 :where(.zodal-swipe) { position: relative; overflow: hidden; touch-action: pan-y; border-radius: var(--zodal-row-radius, var(--radius, 8px)); }
 :where(.zodal-swipe-content) { position: relative; z-index: 1; display: flex; align-items: stretch; background: var(--zodal-row-bg, var(--background, Canvas)); transform: translateX(var(--zodal-swipe-x, 0px)); transition: transform 180ms ease-out; }
@@ -48,7 +51,7 @@ button:where(.zodal-filter-chip:focus-visible) { outline: 2px solid var(--zodal-
 :where(dialog.zodal-sheet) { box-sizing: border-box; width: 100%; max-width: 100%; max-height: 85dvh; margin: auto 0 0; padding: .5rem .75rem calc(.75rem + env(safe-area-inset-bottom, 0px)); border: 1px solid var(--border, rgba(127,127,127,.4)); border-radius: 14px 14px 0 0; background: var(--popover, var(--background, Canvas)); color: var(--foreground, CanvasText); overflow: auto; overscroll-behavior: contain; }
 :where(dialog.zodal-sheet)::backdrop { background: rgba(0,0,0,.45); }
 :where(dialog.zodal-sheet:not([open])) { display: none; }
-@media (min-width: 640px) {
+@media (min-width: ${SHEET_WIDE_PX}px) {
   :where(dialog.zodal-sheet) { width: 24rem; margin: auto; border-radius: 14px; max-height: 80dvh; }
   :where(dialog.zodal-sheet[data-anchored]) { position: fixed; margin: 0; box-shadow: 0 8px 28px rgba(0,0,0,.28); }
   :where(dialog.zodal-sheet[data-anchored])::backdrop { background: transparent; }

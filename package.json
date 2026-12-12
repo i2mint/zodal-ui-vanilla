@@ -19,7 +19,8 @@
   },
   "files": [
     "dist",
-    "NOTICE"
+    "NOTICE",
+    "LICENSES"
   ],
   "scripts": {
     "build": "tsup && node scripts/check-iife.mjs",

@@ -1,7 +1,7 @@
 <!-- glance: off: a reference page for a component's API; read in parts, not at a glance -->
 # Labelled rows with swipe actions
 
-Rows of a list that can be archived, saved or given a label of the user's own, by a swipe, a menu or a key, and never deleted. The logic is `@zodal/ui/logic` (label families, the swipe state machine: no DOM, no Zod); this package draws it.
+Rows of a list that can be archived, saved or given a label of the user's own, by a swipe, a menu or a key, and never deleted. The logic is `@zodal/ui/logic` (label families, the headless controller that changes, saves and undoes, the swipe state machine: no DOM, no Zod); this package draws it.
 
 ```ts
 import { createLabelledRows } from '@zodal/ui-vanilla';
@@ -9,8 +9,8 @@ import { createLabelledRows } from '@zodal/ui-vanilla';
 const rows = createLabelledRows({
   labels: { a: ['saved/pinned'] },                 // what each item holds to start with
   save: (id, labels) => store.setLabels(id, labels), // a rejected promise takes the change back
-  onChange: () => redraw(),
-  offerUndo: ({ message, undo }) => UndoToast.offerUndo({ message, undo }),
+  onChange: () => { rows.closeAll(); redraw(); },
+  offerUndo: ({ message, undo }) => UndoToast.offerUndo({ message, undo }), // undo takes back that change
 });
 
 for (const item of items) {
@@ -21,7 +21,7 @@ toolbar.append(rows.filter(items.map((i) => i.id)));  // view chips with counts
 rows.bindKeys(list, (target) => target.closest('[data-labelled-id]')?.getAttribute('data-labelled-id') ?? null);
 ```
 
-With no bundler, load `dist/labelled-rows.iife.js` (about 32 KB, no Zod; `@zodal/ui-vanilla/labelled-rows.iife.js`) with a script tag. It defines `ZodalLabelledRows` with the same functions and `ZodalLabelledRows.logic`, the whole of `@zodal/ui/logic`.
+With no bundler, load `dist/labelled-rows.iife.js` (about 39 KB, no Zod; `@zodal/ui-vanilla/labelled-rows.iife.js`) with a script tag. It defines `ZodalLabelledRows` with the same functions and `ZodalLabelledRows.logic`, the whole of `@zodal/ui/logic` (the scheme, the constants and the controller are there and only there). Its first line names its version and licences, so a copy of it says what it is.
 
 ## The model in one paragraph
 
@@ -45,9 +45,9 @@ The swipe is a shortcut and never the only way (WCAG 2.5.1, 2.5.7): the menu rea
 | `scheme` | `TRIAGE_LABEL_SCHEME` | The families, their names and sides |
 | `labels` | `{}` | Item id to its labels |
 | `save(id, labels, change)` | none | Store the labels. A rejected promise reverts and announces |
-| `offerUndo({ message, undo })` | none | Show an undo toast (wire `undo-toast`). The undo key works without it |
-| `onChange(changed)` | none | After every change: `{ id, change, via, message }`. Redraw here |
-| `rowActions(id)`, `onRowAction(id, action)` | none | The host's own menu actions (copy, open, delete for good). `keepOpen` leaves the menu open for an action that shows its result in place; `placement: 'end'` puts one last, alone after a divider (where a delete belongs) |
+| `offerUndo({ message, undo, changed })` | none | Show an undo toast (wire `undo-toast`). `undo` takes back that change, whatever came after. The undo key works without it |
+| `onChange(changed)` | none | After every change, to one item or to several: `{ changes: [{ id, change }], via, message, undo() }`. Redraw here |
+| `rowActions(id)`, `onRowAction(id, action, handle)` | none | The host's own menu actions (copy, open, delete for good). `keepOpen` leaves the menu open for an action that shows its result in its own row: `handle.setText('Copied')`, then `handle.close()`; `placement: 'end'` puts one last, alone after a divider (where a delete belongs) |
 | `icons(name)` | words and `…` | Return a node for an icon name (`archive`, `archive-restore`, `bookmark`, `bookmark-minus`, `ellipsis`, `plus`, `x`, `check`, and each label's `icon`) |
 | `messages` | English | Every sentence the component says |
 | `settings`, `mouse`, `quick`, `keys` | see types | The gesture's numbers, mouse swiping, how many specific labels sit beside the family button, the keys (`null` turns one off) |
@@ -57,7 +57,17 @@ The swipe is a shortcut and never the only way (WCAG 2.5.1, 2.5.7): the menu rea
 
 A chip, a toast and a status line use the same words for a label (`labelStatusText`): "Archived", "Archived · Done", "Copied".
 
-It returns `labelsOf`, `setLabels` (silent: fresh data arrived), `apply`, `remove`, `toggle`, `undo`, `view`/`setView`/`isVisible`, `counts`, `views`, `inUse`, `wrapRow`, `moreButton`, `openMenu`, `chips`, `filter`, `bindKeys` and `closeAll` (call before redrawing the list).
+It returns `labelsOf`, `setLabels` (silent: fresh data arrived), `apply`, `remove`, `toggle`, `undo`, `view`/`setView`/`isVisible`, `counts`, `views`, `inUse`, `wrapRow`, `moreButton`, `openMenu`, `chips`, `filter`, `bindKeys`, `closeAll` and `controller` (the headless half).
+
+**One item or several.** `apply`, `remove` and `toggle` take an id or a list of ids: `rows.apply(selectedIds, 'archive', { message: '3 archived' })` is one change with one message, one `onChange` and one undo. Selecting the items is the host's.
+
+**Undo.** `undo()` (and the undo key) takes back the newest change not yet taken back, up to `undoDepth` (20). A toast's `undo` and `changed.undo()` take back their own change: what it added is removed and what it removed is put back, on top of what the item holds now.
+
+**Saving.** `save` is called once per item with the item's whole list. Saves of one item never overlap; when the newest one fails, the item goes back to what the store last accepted and the failure is announced.
+
+**Redrawing.** Call `closeAll()` before you redraw the list (it closes the open row and the menu; `closeAll({ sheet: false })` leaves a `keepOpen` action's menu). A redraw destroys the element that had focus: put focus back on the row with the same `data-labelled-id`, or on its neighbour when the row left the list, or the keys stop working after the first action.
+
+**What a swipe does not start on.** Text fields, `select`, `audio`, `video`, sliders, editable text, and anything inside an element you mark `data-no-swipe` (a horizontal scroller, a map).
 
 The parts are exported too, for a host that composes them itself: `createSwipeRow` (any actions on either side), `openLabelSheet`, `installLabelledStyles`, `LABELLED_CSS`.
 
@@ -74,4 +84,4 @@ The stylesheet is added to the page on first use, unless a `<style data-zodal-la
 
 ## Licence
 
-MIT. The one-file bundle also contains the label and swipe logic of `@zodal/ui` (Apache-2.0); see `NOTICE`.
+MIT. The one-file bundle also contains the label and swipe logic of `@zodal/ui` (Apache-2.0): see `NOTICE` and `LICENSES/Apache-2.0.txt`, and the bundle's own first line when you copy it elsewhere.

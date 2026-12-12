@@ -27,6 +27,14 @@ export interface LabelledMessages {
   undone: string;
   /** Announced when there is nothing to undo. */
   nothingToUndo: string;
+  /** Announced after a label with no family was taken off; `{name}` is the label's name. */
+  removed: string;
+  /** One change to several items; `{count}` and `{text}` (what one of them would have said). */
+  many: string;
+  /** The swipe button that opens the row's menu. */
+  more: string;
+  /** The swipe button that takes a family off, when the family names no word of its own. */
+  remove: string;
 }
 
 export const DEFAULT_LABELLED_MESSAGES: LabelledMessages = Object.freeze({
@@ -45,6 +53,10 @@ export const DEFAULT_LABELLED_MESSAGES: LabelledMessages = Object.freeze({
   saveFailed: 'Could not save. The change was taken back.',
   undone: 'Undone',
   nothingToUndo: 'Nothing to undo',
+  removed: '{name} removed',
+  many: '{count} items: {text}',
+  more: 'More',
+  remove: 'Remove',
 });
 
 /** Fill `{name}` slots in a message. */

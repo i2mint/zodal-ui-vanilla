@@ -20,7 +20,7 @@ src/
   field-history.ts     — Field input history: createFieldHistoryState, attachFieldHistory (button + popover list)
   tag-logic.ts         — Framework-free tag logic: draft resolution, option matching, the contains-filter value, suggestion pacing (mirrored in ui-shadcn; keep the copies identical)
   labelled/            — Labelled rows with swipe actions (docs/labelled-rows.md, Decision 11)
-    labelled-rows.ts   — createLabelledRows: labels per item, save/undo/announce seams, wrapRow, menu, chips, filter, keys
+    labelled-rows.ts   — createLabelledRows: the DOM over @zodal/ui/logic's createLabelController (wrapRow, menu, chips, filter, keys)
     swipe-row.ts       — createSwipeRow: Pointer Events over @zodal/ui/logic's swipe machine; one open row per document
     label-sheet.ts     — openLabelSheet: the row's menu (host actions, families, new label), a <dialog>
     styles.ts          — LABELLED_CSS (:where classes, custom properties), installLabelledStyles

@@ -8,9 +8,8 @@
  */
 
 export * as logic from '@zodal/ui/logic';
-export { TRIAGE_LABEL_SCHEME, DEFAULT_SWIPE_SETTINGS } from '@zodal/ui/logic';
 export { createLabelledRows, announcePolitely, DEFAULT_LABELLED_KEYS } from './labelled/labelled-rows.js';
-export { createSwipeRow } from './labelled/swipe-row.js';
+export { createSwipeRow, closeOpenSwipeRow } from './labelled/swipe-row.js';
 export { openLabelSheet } from './labelled/label-sheet.js';
 export { LABELLED_CSS, installLabelledStyles } from './labelled/styles.js';
 export { DEFAULT_LABELLED_MESSAGES } from './labelled/messages.js';

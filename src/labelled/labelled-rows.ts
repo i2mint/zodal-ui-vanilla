@@ -1,8 +1,9 @@
 /**
  * Labelled rows: the controller that turns a list into one a person can triage.
  *
- * `createLabelledRows(options)` holds each item's labels and the view showing, and hands the host
- * the pieces to draw: `wrapRow` (a swipe row with a visible menu button), `filter` (the view
+ * `createLabelledRows(options)` puts the DOM over `@zodal/ui/logic`'s headless controller (who
+ * holds which labels, changes to one item or many, saving, undo). It keeps the view showing and
+ * hands the host the pieces to draw: `wrapRow` (a swipe row with a visible menu button), `filter` (the view
  * chips with counts), `chips` (an item's labels), `openMenu` (the row's sheet) and `bindKeys`
  * (keys while the list has focus). The host keeps drawing its own rows and decides when to redraw
  * (`onChange`); the controller never owns the list's DOM.
@@ -18,52 +19,33 @@
  */
 
 import {
-  ALL_VIEW,
   MAIN_VIEW,
-  TRIAGE_LABEL_SCHEME,
-  countLabelViews,
+  createLabelController,
   describeLabel,
-  describeLabelChange,
   familyOf,
   labelStatusText,
-  inLabelView,
   labelViews,
-  removeLabel,
-  applyLabel,
-  runLabelAction,
   swipeActions,
-  toggleLabel,
   type LabelAction,
   type LabelChange,
+  type LabelChangeOptions,
+  type LabelController,
   type LabelScheme,
+  type LabelVia,
   type LabelView,
   type LabelViewNames,
+  type LabelledChange,
   type SwipeSettings,
   type SwipeSide,
+  type UndoOffer,
 } from '@zodal/ui/logic';
 import { el } from '../dom.js';
-import { openLabelSheet, type LabelSheetHandle, type RowAction } from './label-sheet.js';
+import { openLabelSheet, type LabelSheetHandle, type RowAction, type RowActionHandle } from './label-sheet.js';
 import { DEFAULT_LABELLED_MESSAGES, fillMessage, type LabelledMessages } from './messages.js';
 import { installLabelledStyles } from './styles.js';
-import { createSwipeRow, type SwipeRowHandle } from './swipe-row.js';
+import { closeOpenSwipeRow, createSwipeRow } from './swipe-row.js';
 
-/** How a change was asked for. */
-export type LabelVia = 'full-swipe' | 'button' | 'menu' | 'key' | 'undo' | 'api';
-
-/** What the host is told after a change. */
-export interface LabelledChange {
-  id: string;
-  change: LabelChange;
-  via: LabelVia;
-  /** The sentence that was announced ("Archived"). */
-  message: string;
-}
-
-/** What an undo toast needs. `undo-toast`'s `offerUndo` takes the same two fields. */
-export interface UndoOffer {
-  message: string;
-  undo: () => void;
-}
+export type { LabelVia, LabelledChange, UndoOffer };
 
 /** The keys that act on the focused row. Set one to `null` to switch it off. */
 export interface LabelledKeys {
@@ -79,6 +61,9 @@ export interface LabelledKeys {
 
 export const DEFAULT_LABELLED_KEYS: LabelledKeys = Object.freeze({ trailing: 'e', leading: 's', menu: 'l', undo: 'z' });
 
+/** How long the live region is left empty before a sentence is put in, so the same sentence is said twice. */
+const ANNOUNCE_DELAY_MS = 30;
+
 export interface LabelledRowsOptions {
   /** The families and names. Default: `TRIAGE_LABEL_SCHEME` (Archive, Saved, Copied). */
   scheme?: LabelScheme;
@@ -86,11 +71,11 @@ export interface LabelledRowsOptions {
   labels?: Record<string, readonly string[]>;
   /** Store an item's labels. A rejected promise takes the change back and says so. */
   save?: (id: string, labels: string[], change: LabelChange) => void | Promise<void>;
-  /** Show an undo toast. Default: none; the undo key still works. */
+  /** Show an undo toast. Default: none; the undo key still works. Its `undo` takes back that change, whatever came after. */
   offerUndo?: (offer: UndoOffer) => void;
   /** Announce a sentence to assistive tech. Default: a polite live region added to the page. */
   announce?: (message: string) => void;
-  /** Called after every change: redraw the list. */
+  /** Called after every change, to one item or to several: redraw the list. */
   onChange?: (changed: LabelledChange) => void;
   /** Called when the view changes: redraw the list. */
   onViewChange?: (viewId: string) => void;
@@ -100,8 +85,8 @@ export interface LabelledRowsOptions {
   viewNames?: LabelViewNames;
   /** The host's own actions for an item's menu (copy, open, delete for good). */
   rowActions?: (id: string) => RowAction[];
-  /** Run one of them. */
-  onRowAction?: (id: string, action: RowAction) => void;
+  /** Run one of them. `handle` shows a result in the pressed row (`setText`) and closes the menu. */
+  onRowAction?: (id: string, action: RowAction, handle: RowActionHandle) => void;
   icons?: (name: string) => Node | string | undefined;
   messages?: Partial<LabelledMessages>;
   /** The gesture's numbers. */
@@ -111,6 +96,8 @@ export interface LabelledRowsOptions {
   /** Specific labels shown beside each side's main button. Default 1. */
   quick?: number;
   keys?: Partial<LabelledKeys>;
+  /** How many changes the undo key can take back. Default: the controller's. */
+  undoDepth?: number;
 }
 
 export interface WrapRowOptions {
@@ -124,16 +111,18 @@ export interface WrapRowOptions {
 
 export interface LabelledRows {
   scheme: LabelScheme;
+  /** The headless half, for a host that wants it bare. */
+  controller: LabelController;
   labelsOf(id: string): string[];
   /** Replace an item's labels without announcing, saving or offering undo (fresh data arrived). */
   setLabels(id: string, labels: readonly string[]): void;
-  /** Put a label on an item (a family label replaces what the item held in its slot). */
-  apply(id: string, labelId: string, via?: LabelVia): LabelledChange | null;
-  /** Take a label off an item. */
-  remove(id: string, labelId: string, via?: LabelVia): LabelledChange | null;
+  /** Put a label on one item or several (a family label replaces what an item held in its slot): one change, one undo. */
+  apply(ids: string | readonly string[], labelId: string, options?: LabelVia | LabelChangeOptions): LabelledChange | null;
+  /** Take a label off one item or several. */
+  remove(ids: string | readonly string[], labelId: string, options?: LabelVia | LabelChangeOptions): LabelledChange | null;
   /** Apply the label, or take it off when the item holds it. */
-  toggle(id: string, labelId: string, via?: LabelVia): LabelledChange | null;
-  /** Undo the last change. False when there is none. */
+  toggle(ids: string | readonly string[], labelId: string, options?: LabelVia | LabelChangeOptions): LabelledChange | null;
+  /** Take back the newest change not yet taken back. False when there is none. */
   undo(): boolean;
   view(): string;
   setView(viewId: string): void;
@@ -160,8 +149,11 @@ export interface LabelledRows {
    * item id (or null). Returns a function that removes the listener.
    */
   bindKeys(list: HTMLElement, idOf: (target: Element) => string | null, rowOf?: (id: string) => string | WrapRowOptions): () => void;
-  /** Close any open row and menu (before the host redraws). */
-  closeAll(): void;
+  /**
+   * Close the open row and, unless `{ sheet: false }`, the open menu. Call it before redrawing the
+   * list; pass `{ sheet: false }` when the redraw comes from an action that keeps its menu open.
+   */
+  closeAll(options?: { sheet?: boolean }): void;
 }
 
 const regions = new WeakMap<Document, HTMLElement>();
@@ -177,71 +169,43 @@ export function announcePolitely(message: string, doc: Document = document): voi
   }
   const target = region;
   target.textContent = '';
-  setTimeout(() => { target.textContent = message; }, 30);
+  setTimeout(() => { target.textContent = message; }, ANNOUNCE_DELAY_MS);
 }
 
 export function createLabelledRows(options: LabelledRowsOptions = {}): LabelledRows {
-  const scheme = options.scheme ?? TRIAGE_LABEL_SCHEME;
   const messages = { ...DEFAULT_LABELLED_MESSAGES, ...(options.messages ?? {}) };
   const keys = { ...DEFAULT_LABELLED_KEYS, ...(options.keys ?? {}) };
-  const held = new Map<string, string[]>();
-  for (const [id, labels] of Object.entries(options.labels ?? {})) held.set(id, [...labels]);
+  const controller = createLabelController({
+    scheme: options.scheme,
+    labels: options.labels,
+    save: options.save,
+    offerUndo: options.offerUndo,
+    announce: options.announce ?? ((message) => { if (typeof document !== 'undefined') announcePolitely(message); }),
+    onChange: options.onChange,
+    undoDepth: options.undoDepth,
+    messages: {
+      undone: messages.undone,
+      nothingToUndo: messages.nothingToUndo,
+      saveFailed: messages.saveFailed,
+      removed: (name) => fillMessage(messages.removed, { name }),
+      many: (count, text) => fillMessage(messages.many, { count: String(count), text }),
+    },
+  });
+  const scheme = controller.scheme;
+  const labelsOf = controller.labelsOf;
   let view = options.view ?? MAIN_VIEW;
-  let last: { id: string; change: LabelChange } | null = null;
   let sheet: LabelSheetHandle | null = null;
-  const rows = new Set<SwipeRowHandle>();
-
-  const say = (message: string) => {
-    if (!message) return;
-    if (options.announce) options.announce(message);
-    else if (typeof document !== 'undefined') announcePolitely(message);
-  };
-
-  const labelsOf = (id: string) => [...(held.get(id) ?? [])];
-
-  function commit(id: string, change: LabelChange, via: LabelVia): LabelledChange | null {
-    if (change.added.length === 0 && change.removed.length === 0) return null;
-    held.set(id, [...change.after]);
-    const message = via === 'undo' ? messages.undone : describeLabelChange(scheme, change);
-    const changed: LabelledChange = { id, change, via, message };
-    if (via !== 'undo') {
-      last = { id, change };
-      options.offerUndo?.({ message, undo: () => { api.undo(); } });
-    } else {
-      last = null;
-    }
-    say(message);
-    let saved: void | Promise<void>;
-    try {
-      saved = options.save?.(id, [...change.after], change);
-    } catch (error) {
-      saved = Promise.reject(error);
-    }
-    if (saved && typeof (saved as Promise<void>).then === 'function') {
-      (saved as Promise<void>).catch(() => {
-        // Only take it back if nothing newer happened to the item meanwhile.
-        if (sameLabels(held.get(id) ?? [], change.after)) {
-          held.set(id, [...change.before]);
-          if (last && last.id === id && last.change === change) last = null;
-          say(messages.saveFailed);
-          options.onChange?.({ id, change: { before: change.after, after: change.before, added: change.removed, removed: change.added }, via: 'undo', message: messages.saveFailed });
-        }
-      });
-    }
-    options.onChange?.(changed);
-    return changed;
-  }
 
   function act(id: string, action: LabelAction, via: LabelVia, row: WrapRowOptions, anchor?: HTMLElement): void {
     if (action.kind === 'more') {
       api.openMenu(id, { title: row.title, subtitle: row.subtitle, family: action.family, anchor });
       return;
     }
-    commit(id, runLabelAction(scheme, labelsOf(id), action), via);
+    controller.run(id, action, via);
   }
 
   function sideActions(id: string, side: SwipeSide) {
-    return swipeActions(scheme, labelsOf(id), side, { quick: options.quick }).map((action) => ({
+    return swipeActions(scheme, labelsOf(id), side, { quick: options.quick, moreName: messages.more, removeName: messages.remove }).map((action) => ({
       id: action.id,
       name: action.name,
       icon: action.icon,
@@ -253,50 +217,31 @@ export function createLabelledRows(options: LabelledRowsOptions = {}): LabelledR
 
   const api: LabelledRows = {
     scheme,
+    controller,
     labelsOf,
-    setLabels(id, labels) {
-      held.set(id, [...labels]);
-      // What undo would put back is no longer what the item held: reverting would overwrite the fresh labels.
-      if (last?.id === id) last = null;
-    },
-    apply: (id, labelId, via = 'api') => commit(id, applyLabel(scheme, labelsOf(id), labelId), via),
-    remove: (id, labelId, via = 'api') => commit(id, removeLabel(scheme, labelsOf(id), labelId), via),
-    toggle: (id, labelId, via = 'api') => commit(id, toggleLabel(scheme, labelsOf(id), labelId), via),
-    undo() {
-      if (!last) {
-        say(messages.nothingToUndo);
-        return false;
-      }
-      const { id, change } = last;
-      const now = labelsOf(id);
-      commit(id, { before: now, after: [...change.before], added: change.before.filter((l) => !now.includes(l)), removed: now.filter((l) => !change.before.includes(l)) }, 'undo');
-      return true;
-    },
+    setLabels: controller.setLabels,
+    apply: controller.apply,
+    remove: controller.remove,
+    toggle: controller.toggle,
+    undo: controller.undo,
     view: () => view,
     setView(viewId) {
       if (viewId === view) return;
       view = viewId;
       options.onViewChange?.(view);
     },
-    isVisible: (id) => inLabelView(scheme, held.get(id) ?? [], view),
-    counts(ids) {
-      const viewIds = api.views(ids).map((v) => v.id);
-      return countLabelViews(scheme, ids.map((id) => held.get(id) ?? []), viewIds);
-    },
+    isVisible: (id) => controller.inView(id, view),
+    counts: (ids) => controller.counts(ids, api.views(ids).map((v) => v.id)),
     views(ids) {
       const extra: string[] = [];
       for (const id of ids) {
-        for (const label of held.get(id) ?? []) {
+        for (const label of labelsOf(id)) {
           if (!familyOf(scheme, label) && !extra.includes(label)) extra.push(label);
         }
       }
       return labelViews(scheme, options.viewNames, extra);
     },
-    inUse() {
-      const all = new Set<string>();
-      for (const labels of held.values()) for (const label of labels) all.add(label);
-      return [...all];
-    },
+    inUse: controller.inUse,
     wrapRow(id, content, rowOptions) {
       const more = rowOptions.more === false ? null : api.moreButton(id, rowOptions);
       const inner = more ? el('div', { class: 'zodal-labelled-row' }, content, more) : content;
@@ -307,6 +252,7 @@ export function createLabelledRows(options: LabelledRowsOptions = {}): LabelledR
         lookup.set(`${side}:${entry.id}`, entry.action);
         return { id: entry.id, name: entry.name, icon: entry.icon, kind: entry.kind, primary: entry.primary };
       });
+      // The row holds its own listeners and nothing here holds the row: a redrawn list's old rows are collected.
       const row = createSwipeRow(inner, {
         leading: make('leading'),
         trailing: make('trailing'),
@@ -319,7 +265,6 @@ export function createLabelledRows(options: LabelledRowsOptions = {}): LabelledR
         },
       });
       row.element.setAttribute('data-labelled-id', id);
-      rows.add(row);
       return row.element;
     },
     moreButton(id, rowOptions) {
@@ -350,14 +295,14 @@ export function createLabelledRows(options: LabelledRowsOptions = {}): LabelledR
         icons: options.icons,
         messages: options.messages,
         onToggle: (labelId) => { api.toggle(id, labelId, 'menu'); },
-        onAction: (action) => options.onRowAction?.(id, action),
+        onAction: (action, handle) => options.onRowAction?.(id, action, handle),
         onClose: () => { if (sheet === opened) sheet = null; },
       });
       sheet = opened;
       return opened;
     },
     chips(id) {
-      const labels = held.get(id) ?? [];
+      const labels = labelsOf(id);
       if (labels.length === 0) return null;
       return el('span', { class: 'zodal-label-chips' }, ...labels.map((label) => {
         const def = describeLabel(scheme, label);
@@ -386,9 +331,13 @@ export function createLabelledRows(options: LabelledRowsOptions = {}): LabelledR
     },
     bindKeys(list, idOf, rowOf) {
       const onKey = (e: KeyboardEvent) => {
-        if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+        // A bare letter only: not with a modifier (Shift included), not held down, not while composing text.
+        if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat || e.isComposing) return;
+        if (typeof e.key !== 'string') return;
         const target = e.target as Element;
-        if (target.closest?.('input, textarea, select, [contenteditable], dialog')) return;
+        if (target.closest?.('textarea, select, [contenteditable], dialog')) return;
+        // A tick box or a radio takes no letters, so the keys still act from one; a text field keeps them.
+        if (target.closest?.('input') && !target.matches?.('input[type="checkbox"], input[type="radio"]')) return;
         const key = e.key.toLowerCase();
         if (key === keys.undo) {
           e.preventDefault();
@@ -413,22 +362,11 @@ export function createLabelledRows(options: LabelledRowsOptions = {}): LabelledR
       list.addEventListener('keydown', onKey);
       return () => list.removeEventListener('keydown', onKey);
     },
-    closeAll() {
-      sheet?.close();
-      for (const row of rows) {
-        row.close();
-        if (!row.element.isConnected) {
-          row.destroy();
-          rows.delete(row);
-        }
-      }
+    closeAll(closing = {}) {
+      if (closing.sheet !== false) sheet?.close();
+      if (typeof document !== 'undefined') closeOpenSwipeRow(document);
     },
   };
   return api;
 }
 
-function sameLabels(a: readonly string[], b: readonly string[]): boolean {
-  return a.length === b.length && a.every((label, i) => label === b[i]);
-}
-
-export { ALL_VIEW, MAIN_VIEW };
