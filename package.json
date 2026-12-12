@@ -32,7 +32,7 @@
     "@zodal/ui": "^0.2.7"
   },
   "devDependencies": {
-    "@zodal/core": "^0.2.6",
+    "@zodal/core": "^0.2.7",
     "@zodal/ui": "^0.2.7",
     "jsdom": "^26.0.0",
     "tsup": "^8.0.0",
