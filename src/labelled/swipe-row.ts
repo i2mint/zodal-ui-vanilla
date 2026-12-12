@@ -257,6 +257,15 @@ export function createSwipeRow(content: HTMLElement, options: SwipeRowOptions): 
     }
   }
 
+  /**
+   * The row lost the pointer it had captured (the page was hidden, another element took it): the
+   * gesture is over. Only the row's own loss counts. A touch is captured by the element pressed
+   * from the start, and that element is told it lost the pointer the moment the row takes it.
+   */
+  function onLostCapture(e: PointerEvent): void {
+    if (e.target === root) onCancel(e);
+  }
+
   function onCancel(e: PointerEvent): void {
     if (e.pointerId !== pointer) return;
     pointer = null;
@@ -281,7 +290,7 @@ export function createSwipeRow(content: HTMLElement, options: SwipeRowOptions): 
   }
 
   root.addEventListener('pointerdown', onDown);
-  root.addEventListener('lostpointercapture', onCancel);
+  root.addEventListener('lostpointercapture', onLostCapture);
   root.addEventListener('click', onClickCapture, true);
 
   const handle: SwipeRowHandle = {
@@ -302,7 +311,7 @@ export function createSwipeRow(content: HTMLElement, options: SwipeRowOptions): 
     },
     destroy() {
       root.removeEventListener('pointerdown', onDown);
-      root.removeEventListener('lostpointercapture', onCancel);
+      root.removeEventListener('lostpointercapture', onLostCapture);
       root.removeEventListener('click', onClickCapture, true);
       follow(false);
       pointer = null;

@@ -656,6 +656,25 @@ describe('what the reviews proved', () => {
     expect(row.element.hasAttribute('data-dragging')).toBe(false);
   });
 
+  it('a touch goes on when the element pressed loses its implicit capture to the row', () => {
+    // A browser captures a touch on the element pressed; when the row takes the pointer, that
+    // element is told it lost it, and the event bubbles through the row. Only the row's own loss ends the drag.
+    const content = document.createElement('button');
+    const row = createSwipeRow(content, { trailing: TRAILING, onAction: vi.fn() });
+    document.body.appendChild(row.element);
+    size(row.element);
+    drag(row.element, [280, 200]);
+    const lost = (target: Element) => {
+      const event = new Event('lostpointercapture', { bubbles: true });
+      Object.defineProperties(event, { pointerId: { value: 1 } });
+      target.dispatchEvent(event);
+    };
+    lost(content);
+    expect(row.element.hasAttribute('data-dragging')).toBe(true);
+    lost(row.element);
+    expect(row.element.hasAttribute('data-dragging')).toBe(false);
+  });
+
   it('holds no reference to a wrapped row, and closeAll still closes the open one', () => {
     const { rows } = rowsWith();
     const element = rows.wrapRow('a', document.createElement('button'), { title: 'Row A' });
