@@ -1,10 +1,13 @@
 /**
  * The row's menu: every action a swipe reaches, and the ones it does not, with no gesture.
  *
- * `openLabelSheet(options)` opens a modal `<dialog>`: a sheet from the bottom on a phone, a
- * centred panel on a wide window. It lists the host's own actions (copy, open), then each label
- * family (its general label, its specific labels, the ones people typed, a field to type a new
- * one), then the free labels. One press makes one change and closes the sheet. Being a modal
+ * `openLabelSheet(options)` opens a modal `<dialog>`: a sheet from the bottom on a phone; on a
+ * wide window a panel under the control that opened it (`anchor`), so it does not cover the row
+ * it acts on, or a centred one when there is no anchor. It lists the host's own actions (copy,
+ * open), then each label family (its general label, its specific labels, the ones people typed),
+ * then the free labels, then one "New label…" row that becomes a field when pressed, and last,
+ * after a divider, the host's actions placed at the end (delete for good). One press makes one
+ * change and closes the sheet. Being a modal
  * dialog it traps focus, closes on Escape, and returns focus to what opened it; Up and Down
  * move between its items.
  *
@@ -22,7 +25,7 @@ import {
   type LabelScheme,
 } from '@zodal/ui/logic';
 import { el, uniqueId } from '../dom.js';
-import { DEFAULT_LABELLED_MESSAGES, fillMessage, type LabelledMessages } from './messages.js';
+import { DEFAULT_LABELLED_MESSAGES, type LabelledMessages } from './messages.js';
 import { installLabelledStyles } from './styles.js';
 
 /** An action of the host's own in the row menu (copy the text, open the item, delete for good). */
@@ -36,6 +39,8 @@ export interface RowAction {
   variant?: 'default' | 'destructive';
   /** Keep the sheet open after running (for an action that shows its own result in place). */
   keepOpen?: boolean;
+  /** `end` puts the action last, alone after a divider: the place of one that cannot be taken lightly. */
+  placement?: 'start' | 'end';
 }
 
 export interface LabelSheetOptions {
@@ -46,6 +51,10 @@ export interface LabelSheetOptions {
   inUse?: Iterable<string>;
   /** The row's title, shown at the top and used to name the dialog. */
   title: string;
+  /** One quieter line under the title (where the item comes from). */
+  subtitle?: string;
+  /** The control that opened the menu. On a wide window the panel opens under it. */
+  anchor?: HTMLElement;
   /** Put the keyboard focus on this family's first label (the swipe's "More" asks for it). */
   focusFamily?: string;
   /** The host's own actions, listed first. */
@@ -59,6 +68,9 @@ export interface LabelSheetOptions {
   /** Where to mount the dialog. Default: the document's body. */
   container?: HTMLElement;
 }
+
+/** From this width the menu is a panel, not a sheet from the bottom (the stylesheet's own breakpoint). */
+const WIDE = '(min-width: 640px)';
 
 export interface LabelSheetHandle {
   element: HTMLDialogElement;
@@ -106,86 +118,147 @@ export function openLabelSheet(options: LabelSheetOptions): LabelSheetHandle {
     );
   }
 
-  function newLabelField(placeholder: string, familyId?: string): HTMLElement {
-    const errorId = uniqueId('zodal-sheet-error');
-    const error = el('p', { class: 'zodal-sheet-error', id: errorId, role: 'alert' });
-    const input = el('input', {
-      type: 'text',
-      placeholder,
-      'aria-label': placeholder,
-      'aria-describedby': errorId,
-      autocomplete: 'off',
-      autocapitalize: 'off',
-      enterkeyhint: 'done',
-      maxlength: '60',
-    }) as HTMLInputElement;
-    const submit = (e: Event) => {
-      e.preventDefault();
-      const result = resolveCustomLabel(scheme, input.value, familyId);
-      if (result.ok) return pick(result.id);
-      error.textContent = {
-        empty: messages.labelEmpty,
-        tooLong: messages.labelTooLong,
-        reserved: messages.labelReserved,
-        notAllowed: messages.labelNotAllowed,
-      }[result.reason];
+  /** Where a typed label may go: among the free labels, or into a family that takes its own. */
+  const groups: Array<{ id: string; name: string }> = [
+    ...(scheme.allowCustom === false ? [] : [{ id: '', name: messages.labels }]),
+    ...scheme.families.filter((f) => f.allowCustom !== false).map((f) => ({ id: f.id, name: f.name })),
+  ];
+
+  /**
+   * One row, "New label…", that becomes the field when pressed: a field per family took a third of
+   * the sheet for something done once in a while. The group it goes to is a choice beside the field,
+   * set to the family the menu was opened for.
+   */
+  function newLabelSection(): HTMLElement | null {
+    if (groups.length === 0) return null;
+    const section = el('div', { class: 'zodal-sheet-section', 'data-section': 'new' });
+    const open = el('button', { type: 'button', class: 'zodal-sheet-item', 'data-new': '', 'aria-expanded': 'false', onClick: () => showField() },
+      icon('plus'), el('span', { class: 'zodal-sheet-text' }, `${messages.newLabel}…`));
+    section.append(open);
+
+    function showField(): void {
+      const errorId = uniqueId('zodal-sheet-error');
+      const error = el('p', { class: 'zodal-sheet-error', id: errorId, role: 'alert' });
+      const input = el('input', {
+        type: 'text',
+        placeholder: messages.newLabel,
+        'aria-label': messages.newLabel,
+        'aria-describedby': errorId,
+        autocomplete: 'off',
+        autocapitalize: 'off',
+        enterkeyhint: 'done',
+        maxlength: '60',
+      }) as HTMLInputElement;
+      const wanted = groups.some((g) => g.id === options.focusFamily) ? options.focusFamily! : groups[0]!.id;
+      const group = groups.length < 2 ? null : el('select', { 'aria-label': messages.labelGroup },
+        ...groups.map((g) => el('option', { value: g.id, ...(g.id === wanted ? { selected: '' } : {}) }, g.name))) as HTMLSelectElement;
+      const submit = (e: Event) => {
+        e.preventDefault();
+        const familyId = (group ? group.value : wanted) || undefined;
+        const result = resolveCustomLabel(scheme, input.value, familyId);
+        if (result.ok) return pick(result.id);
+        error.textContent = {
+          empty: messages.labelEmpty,
+          tooLong: messages.labelTooLong,
+          reserved: messages.labelReserved,
+          notAllowed: messages.labelNotAllowed,
+        }[result.reason];
+        input.focus();
+      };
+      open.replaceWith(el('form', { class: 'zodal-sheet-new-form', novalidate: '', onSubmit: submit },
+        el('div', { class: 'zodal-sheet-new' }, input, group, el('button', { type: 'submit' }, messages.add)),
+        error,
+      ));
       input.focus();
-    };
-    return el('form', { class: 'zodal-sheet-new-form', novalidate: '', onSubmit: submit },
-      el('div', { class: 'zodal-sheet-new' }, input, el('button', { type: 'submit' }, messages.add)),
-      error,
-    );
+      place();
+    }
+    return section;
   }
 
   function familySection(family: LabelFamily): HTMLElement {
     const held = labelInFamily(labels, family.id);
     const general: LabelDef = held === undefined
       ? { ...family, name: family.verb ?? family.name }
-      : { ...family, name: family.undoVerb ?? family.name, description: undefined };
+      : { ...family, name: family.undoVerb ?? family.name, icon: family.undoIcon ?? family.icon, description: undefined };
     return el('fieldset', { class: 'zodal-sheet-section', 'data-family': family.id },
       el('legend', { class: 'zodal-sheet-legend' }, family.name),
       labelItem(general, false),
       ...familyOptions(scheme, family.id, inUse).map((def) => labelItem(def, held === def.id)),
-      family.allowCustom === false ? null : newLabelField(fillMessage(messages.newIn, { family: family.name }), family.id),
     );
   }
 
   function freeSection(): HTMLElement | null {
     const free = freeLabelOptions(scheme, [...inUse, ...labels]);
-    if (free.length === 0 && scheme.allowCustom === false) return null;
+    if (free.length === 0) return null;
     return el('fieldset', { class: 'zodal-sheet-section', 'data-family': '' },
       el('legend', { class: 'zodal-sheet-legend' }, messages.labels),
       ...free.map((def) => labelItem(def, hasLabel(labels, def.id))),
-      scheme.allowCustom === false ? null : newLabelField(messages.newLabel),
     );
   }
 
+  function actionItem(action: RowAction): HTMLElement {
+    return el('button', {
+      type: 'button',
+      class: 'zodal-sheet-item',
+      'data-action': action.id,
+      'data-variant': action.variant,
+      onClick: () => {
+        if (!action.keepOpen) close();
+        options.onAction?.(action);
+      },
+    }, icon(action.icon), el('span', { class: 'zodal-sheet-text' }, action.name, action.hint ? el('span', { class: 'zodal-sheet-hint' }, action.hint) : null));
+  }
+
   function actionSection(): HTMLElement | null {
-    const actions = options.actions ?? [];
+    const actions = (options.actions ?? []).filter((a) => a.placement !== 'end');
     if (actions.length === 0) return null;
     return el('fieldset', { class: 'zodal-sheet-section', 'data-section': 'actions' },
       el('legend', { class: 'zodal-sheet-legend' }, messages.actions),
-      ...actions.map((action) => el('button', {
-        type: 'button',
-        class: 'zodal-sheet-item',
-        'data-action': action.id,
-        'data-variant': action.variant,
-        onClick: () => {
-          if (!action.keepOpen) close();
-          options.onAction?.(action);
-        },
-      }, icon(action.icon), el('span', { class: 'zodal-sheet-text' }, action.name, action.hint ? el('span', { class: 'zodal-sheet-hint' }, action.hint) : null))),
+      ...actions.map(actionItem),
     );
+  }
+
+  function endSection(): HTMLElement | null {
+    const actions = (options.actions ?? []).filter((a) => a.placement === 'end');
+    if (actions.length === 0) return null;
+    return el('div', { class: 'zodal-sheet-section', 'data-section': 'end' }, ...actions.map(actionItem));
+  }
+
+  /**
+   * On a wide window with an anchor, sit under it (or over it when there is more room there),
+   * its right edge on the anchor's, never taller than the room: the row acted on stays in sight.
+   */
+  function place(): void {
+    const view = doc.defaultView;
+    const anchor = options.anchor;
+    if (!view || !anchor || !anchor.isConnected || !view.matchMedia?.(WIDE).matches) return;
+    const edge = 8;
+    const at = anchor.getBoundingClientRect();
+    const below = view.innerHeight - at.bottom - edge;
+    const above = at.top - edge;
+    dialog.setAttribute('data-anchored', '');
+    dialog.style.maxHeight = '';
+    const under = dialog.offsetHeight <= below || below >= above;
+    dialog.style.maxHeight = `${Math.max(under ? below : above, 0)}px`;
+    const width = dialog.offsetWidth;
+    const height = dialog.offsetHeight;
+    dialog.style.left = `${Math.min(Math.max(at.right - width, edge), Math.max(view.innerWidth - width - edge, edge))}px`;
+    dialog.style.top = `${under ? at.bottom : Math.max(at.top - height, edge)}px`;
   }
 
   const dialog = el('dialog', { class: 'zodal-sheet', 'aria-labelledby': titleId },
     el('div', { class: 'zodal-sheet-head' },
-      el('h2', { class: 'zodal-sheet-title', id: titleId }, options.title),
+      el('div', { class: 'zodal-sheet-heading' },
+        el('h2', { class: 'zodal-sheet-title', id: titleId }, options.title),
+        options.subtitle ? el('p', { class: 'zodal-sheet-subtitle' }, options.subtitle) : null,
+      ),
       el('button', { type: 'button', class: 'zodal-sheet-close', 'aria-label': messages.close, onClick: close }, options.icons?.('x') ?? '✕'),
     ),
     actionSection(),
     ...scheme.families.map(familySection),
     freeSection(),
+    newLabelSection(),
+    endSection(),
   ) as HTMLDialogElement;
 
   // Escape (the dialog's own `cancel`), a press on the backdrop, and Up/Down between items.
@@ -204,6 +277,7 @@ export function openLabelSheet(options: LabelSheetOptions): LabelSheetHandle {
   (options.container ?? doc.body).appendChild(dialog);
   if (typeof dialog.showModal === 'function') dialog.showModal();
   else dialog.setAttribute('open', '');
+  place();
   const first = options.focusFamily !== undefined
     ? dialog.querySelector<HTMLElement>(`[data-family="${options.focusFamily}"] .zodal-sheet-item`)
     : dialog.querySelector<HTMLElement>('.zodal-sheet-item');

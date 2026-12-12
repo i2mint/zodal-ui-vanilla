@@ -226,10 +226,58 @@ describe('openLabelSheet', () => {
     const { el } = open();
     expect(el.tagName).toBe('DIALOG');
     expect(document.getElementById(el.getAttribute('aria-labelledby')!)!.textContent).toBe('Which deploy path?');
-    expect([...el.querySelectorAll('legend')].map((l) => l.textContent)).toEqual(['Actions', 'Archive', 'Saved', 'Labels']);
+    expect([...el.querySelectorAll('legend')].map((l) => l.textContent)).toEqual(['Actions', 'Archive', 'Saved']);
     expect([...el.querySelectorAll('[data-family="archive"] .zodal-sheet-item')].map((b) => b.getAttribute('data-label'))).toEqual([
       'archive', 'archive/done', 'archive/stale', 'archive/filed', 'archive/noise',
     ]);
+    expect(open(['urgent']).el.querySelector('[data-family=""] legend')!.textContent).toBe('Labels');
+  });
+
+  it('says where the item comes from under its title', () => {
+    const { el } = open([], { subtitle: 'deploy-session@main' });
+    expect(el.querySelector('.zodal-sheet-subtitle')!.textContent).toBe('deploy-session@main');
+    expect(document.getElementById(el.getAttribute('aria-labelledby')!)!.textContent).toBe('Which deploy path?');
+  });
+
+  it('keeps an action placed at the end last, alone after the labels', () => {
+    const { el, onAction } = open([], { actions: [{ id: 'purge', name: 'Delete', variant: 'destructive', placement: 'end' }, { id: 'copy', name: 'Copy text' }] });
+    const items = [...el.querySelectorAll('.zodal-sheet-item')];
+    expect(items[0]!.getAttribute('data-action')).toBe('copy');
+    expect(items[items.length - 1]!.getAttribute('data-action')).toBe('purge');
+    expect(el.querySelector('[data-section="end"]')!.querySelectorAll('.zodal-sheet-item')).toHaveLength(1);
+    expect(el.querySelector('[data-section="actions"] [data-action="purge"]')).toBeNull();
+    items[items.length - 1]!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ id: 'purge' }));
+  });
+
+  it('shows one "New label" row, which becomes the field when pressed', () => {
+    const { el } = open();
+    expect(el.querySelectorAll('input')).toHaveLength(0);
+    const row = el.querySelector<HTMLElement>('[data-new]')!;
+    expect(row.textContent).toBe('New label…');
+    row.click();
+    expect(el.querySelector('[data-new]')).toBeNull();
+    expect(document.activeElement).toBe(el.querySelector('input'));
+    expect([...el.querySelectorAll('select option')].map((o) => o.textContent)).toEqual(['Labels', 'Archive', 'Saved']);
+  });
+
+  it('opens under the control that opened it on a wide window, and as a sheet on a narrow one', () => {
+    const anchor = document.createElement('button');
+    document.body.append(anchor);
+    anchor.getBoundingClientRect = () => ({ top: 100, bottom: 144, left: 900, right: 944, width: 44, height: 44, x: 900, y: 100, toJSON: () => ({}) });
+    const before = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ matches: true, media: query })) as unknown as typeof window.matchMedia;
+    try {
+      const wide = open([], { anchor }).el;
+      expect(wide.hasAttribute('data-anchored')).toBe(true);
+      expect(wide.style.top).toBe('144px');
+      wide.remove();
+      window.matchMedia = ((query: string) => ({ matches: false, media: query })) as unknown as typeof window.matchMedia;
+      expect(open([], { anchor }).el.hasAttribute('data-anchored')).toBe(false);
+    } finally {
+      window.matchMedia = before;
+      anchor.remove();
+    }
   });
 
   it('makes one change per press and closes', () => {
@@ -249,8 +297,10 @@ describe('openLabelSheet', () => {
   it('offers labels people typed before, and takes a new one under a family', () => {
     const { el, onToggle } = open([], { inUse: ['saved/wait-for-bob'] });
     expect(el.querySelector('[data-label="saved/wait-for-bob"]')!.textContent).toContain('Wait for bob');
-    const form = el.querySelector<HTMLFormElement>('[data-family="saved"] form')!;
+    el.querySelector<HTMLElement>('[data-new]')!.click();
+    const form = el.querySelector<HTMLFormElement>('form')!;
     const input = form.querySelector('input')!;
+    form.querySelector('select')!.value = 'saved';
     form.dispatchEvent(new Event('submit', { cancelable: true }));
     expect(form.querySelector('[role="alert"]')!.textContent).toBe('Type a name first.');
     expect(onToggle).not.toHaveBeenCalled();
@@ -261,7 +311,9 @@ describe('openLabelSheet', () => {
 
   it('refuses a free label that names a family', () => {
     const { el, onToggle } = open();
-    const form = el.querySelector<HTMLFormElement>('[data-family=""] form')!;
+    el.querySelector<HTMLElement>('[data-new]')!.click();
+    const form = el.querySelector<HTMLFormElement>('form')!;
+    expect(form.querySelector('select')!.value).toBe('');
     form.querySelector('input')!.value = 'Archive';
     form.dispatchEvent(new Event('submit', { cancelable: true }));
     expect(form.querySelector('[role="alert"]')!.textContent).toBe('That name is already used.');
@@ -279,6 +331,9 @@ describe('openLabelSheet', () => {
     const onClose = vi.fn();
     const { el } = open([], { focusFamily: 'saved', onClose });
     expect(document.activeElement!.getAttribute('data-label')).toBe('saved');
+    el.querySelector<HTMLElement>('[data-new]')!.click();
+    expect(el.querySelector('select')!.value).toBe('saved'); // a new label goes to the family the menu was opened for
+    el.querySelector<HTMLElement>('[data-label="saved"]')!.focus();
     document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     expect(document.activeElement!.getAttribute('data-label')).toBe('saved/pinned');
     document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -455,7 +510,36 @@ describe('createLabelledRows', () => {
     rows.setLabels('a', ['archive']);
     expect(rows.chips('a')!.textContent).toBe('Archived');
     rows.setLabels('a', ['archive/done']);
-    expect(rows.chips('a')!.textContent).toBe('Archive: Done');
+    expect(rows.chips('a')!.textContent).toBe('Archived · Done');
+    rows.setLabels('a', []);
+  });
+
+  it('opens the menu from the row\'s button with its title, its subtitle and the way back\'s own icon', () => {
+    const icons = vi.fn((name: string) => name);
+    const { rows } = setup({ icons });
+    rows.setLabels('a', ['archive/done']);
+    const row = rows.wrapRow('a', document.createElement('div'), { title: 'Which deploy path?', subtitle: 'deploy-session@main' });
+    document.body.append(row);
+    const more = row.querySelector<HTMLElement>('.zodal-row-more')!;
+    expect(more.getAttribute('aria-label')).toBe('Actions for Which deploy path?');
+    more.click();
+    const sheet = document.querySelector('dialog.zodal-sheet')!;
+    expect(sheet.querySelector('.zodal-sheet-title')!.textContent).toBe('Which deploy path?');
+    expect(sheet.querySelector('.zodal-sheet-subtitle')!.textContent).toBe('deploy-session@main');
+    expect(sheet.querySelector('[data-label="archive"]')!.textContent).toContain('Restore');
+    expect(icons).toHaveBeenCalledWith('archive-restore');
+    rows.closeAll();
+    rows.setLabels('a', []);
+    row.remove();
+  });
+
+  it('forgets the undo of an item whose labels were replaced from outside', () => {
+    const { rows, said } = setup();
+    rows.apply('a', 'archive');
+    rows.setLabels('a', ['saved']);
+    expect(rows.undo()).toBe(false);
+    expect(rows.labelsOf('a')).toEqual(['saved']);
+    expect(said[said.length - 1]).toBe('Nothing to undo');
     rows.setLabels('a', []);
   });
 

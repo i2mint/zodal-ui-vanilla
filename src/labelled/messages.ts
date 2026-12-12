@@ -8,10 +8,10 @@ export interface LabelledMessages {
   actions: string;
   /** The section of free labels in the row menu. */
   labels: string;
-  /** The placeholder of the "new label" field; `{family}` is the family's name. */
-  newIn: string;
-  /** The placeholder of the free "new label" field. */
+  /** The row that opens the "new label" field, and the field's own name. */
   newLabel: string;
+  /** The name of the choice beside it: the free labels, or a family that takes its own. */
+  labelGroup: string;
   /** The button beside the "new label" field. */
   add: string;
   /** The filter chips' group name. */
@@ -34,8 +34,8 @@ export const DEFAULT_LABELLED_MESSAGES: LabelledMessages = Object.freeze({
   close: 'Close',
   actions: 'Actions',
   labels: 'Labels',
-  newIn: 'New {family} label',
   newLabel: 'New label',
+  labelGroup: 'Group',
   add: 'Add',
   show: 'Show',
   labelEmpty: 'Type a name first.',

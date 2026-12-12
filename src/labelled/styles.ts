@@ -48,12 +48,19 @@ button:where(.zodal-filter-chip:focus-visible) { outline: 2px solid var(--zodal-
 :where(dialog.zodal-sheet) { box-sizing: border-box; width: 100%; max-width: 100%; max-height: 85dvh; margin: auto 0 0; padding: .5rem .75rem calc(.75rem + env(safe-area-inset-bottom, 0px)); border: 1px solid var(--border, rgba(127,127,127,.4)); border-radius: 14px 14px 0 0; background: var(--popover, var(--background, Canvas)); color: var(--foreground, CanvasText); overflow: auto; overscroll-behavior: contain; }
 :where(dialog.zodal-sheet)::backdrop { background: rgba(0,0,0,.45); }
 :where(dialog.zodal-sheet:not([open])) { display: none; }
-@media (min-width: 640px) { :where(dialog.zodal-sheet) { width: 24rem; margin: auto; border-radius: 14px; max-height: 80dvh; } }
+@media (min-width: 640px) {
+  :where(dialog.zodal-sheet) { width: 24rem; margin: auto; border-radius: 14px; max-height: 80dvh; }
+  :where(dialog.zodal-sheet[data-anchored]) { position: fixed; margin: 0; box-shadow: 0 8px 28px rgba(0,0,0,.28); }
+  :where(dialog.zodal-sheet[data-anchored])::backdrop { background: transparent; }
+}
 :where(.zodal-sheet-head) { display: flex; align-items: center; gap: .5rem; position: sticky; top: -.5rem; margin: -.5rem -.75rem 0; padding: .5rem .25rem .25rem .75rem; background: inherit; z-index: 1; }
-:where(.zodal-sheet-title) { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 1rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:where(.zodal-sheet-heading) { flex: 1 1 auto; min-width: 0; }
+:where(.zodal-sheet-title) { margin: 0; font-size: 1rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:where(.zodal-sheet-subtitle) { margin: 0; font-size: .75rem; color: var(--muted-foreground, inherit); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 button:where(.zodal-sheet-close) { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; border-radius: var(--radius, 8px); }
 :where(.zodal-sheet-section) { margin: .5rem 0 0; padding: 0; border: 0; }
-:where(.zodal-sheet-legend) { padding: 0; margin: 0 0 .15rem; font-size: .75rem; letter-spacing: .04em; text-transform: uppercase; color: var(--muted-foreground, inherit); opacity: .8; }
+:where(.zodal-sheet-legend) { padding: 0 .5rem; margin: 0 0 .15rem; font-size: .75rem; color: var(--muted-foreground, inherit); }
+:where(.zodal-sheet-section[data-section="end"]) { margin-top: .5rem; padding-top: .5rem; border-top: 1px solid var(--border, rgba(127,127,127,.4)); }
 button:where(.zodal-sheet-item) { display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 44px; padding: .25rem .5rem; border: 0; border-radius: var(--radius, 8px); background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 button:where(.zodal-sheet-item:hover) { background: var(--muted, rgba(127,127,127,.15)); }
 button:where(.zodal-sheet-item:focus-visible) { outline: 2px solid var(--zodal-focus, currentColor); outline-offset: -2px; }
@@ -67,6 +74,7 @@ button:where(.zodal-sheet-item[data-variant="destructive"]) { color: var(--destr
 :where(.zodal-sheet-check svg, .zodal-sheet-close svg) { width: 1.25rem; height: 1.25rem; }
 :where(.zodal-sheet-new) { display: flex; gap: .4rem; padding: .15rem .5rem .25rem; }
 :where(.zodal-sheet-new) input { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 0 .6rem; border: 1px solid var(--border, rgba(127,127,127,.4)); border-radius: var(--radius, 8px); background: none; color: inherit; font: inherit; font-size: 1rem; }
+:where(.zodal-sheet-new) select { flex: 0 1 auto; min-width: 0; min-height: 44px; padding: 0 .4rem; border: 1px solid var(--border, rgba(127,127,127,.4)); border-radius: var(--radius, 8px); background: none; color: inherit; font: inherit; }
 :where(.zodal-sheet-new) button { flex: 0 0 auto; min-height: 44px; padding: 0 .8rem; border: 1px solid var(--border, rgba(127,127,127,.4)); border-radius: var(--radius, 8px); background: none; color: inherit; font: inherit; cursor: pointer; }
 :where(.zodal-sheet-error) { margin: 0; padding: 0 .5rem; font-size: .75rem; color: var(--destructive, #b3261e); }
 @media (prefers-reduced-motion: reduce) {

@@ -33,7 +33,7 @@ A label is a path: `archive/done` belongs to the family `archive` by its first s
 |---|---|
 | Full swipe (past 75% of the row), released | The side's family label: Archive or Save. Arms on the way, acts on release; coming back cancels. Speed alone never commits. |
 | Partial swipe, released past half the buttons' width | The buttons stay: More, one specific label, the family label. A tap takes one; a tap elsewhere, Escape or a scroll closes. |
-| The row's menu button (always shown, 44 px) | A sheet with the host's own actions, every family's labels, a field for a new label, and the free labels. A bottom sheet on a phone, a centred dialog from 640 px. |
+| The row's menu button (always shown, 44 px) | A menu with the host's own actions, every family's labels, the free labels, one "New label…" row that becomes a field (with the group it goes to) when pressed, and last, after a divider, the host's actions placed at the end. A sheet from the bottom on a phone; from 640 px a panel under the button, so the row acted on stays in sight. |
 | Keys, from a focused row inside the list | `e` the trailing family, `s` the leading one, `l` the menu, `z` undo. Never with a modifier, never from a field. |
 
 The swipe is a shortcut and never the only way (WCAG 2.5.1, 2.5.7): the menu reaches everything, and the revealed buttons are `inert` until the row is open. Touch and pen swipe; a mouse does only with `mouse: true`. A swipe may start on the menu button, which is where a thumb lands. One row is open at a time per document.
@@ -47,11 +47,15 @@ The swipe is a shortcut and never the only way (WCAG 2.5.1, 2.5.7): the menu rea
 | `save(id, labels, change)` | none | Store the labels. A rejected promise reverts and announces |
 | `offerUndo({ message, undo })` | none | Show an undo toast (wire `undo-toast`). The undo key works without it |
 | `onChange(changed)` | none | After every change: `{ id, change, via, message }`. Redraw here |
-| `rowActions(id)`, `onRowAction(id, action)` | none | The host's own menu actions (copy, open, delete for good). `keepOpen` leaves the sheet open for an action that shows its result in place |
-| `icons(name)` | words and `…` | Return a node for an icon name (`archive`, `bookmark`, `ellipsis`, `x`, `check`, and each label's `icon`) |
+| `rowActions(id)`, `onRowAction(id, action)` | none | The host's own menu actions (copy, open, delete for good). `keepOpen` leaves the menu open for an action that shows its result in place; `placement: 'end'` puts one last, alone after a divider (where a delete belongs) |
+| `icons(name)` | words and `…` | Return a node for an icon name (`archive`, `archive-restore`, `bookmark`, `bookmark-minus`, `ellipsis`, `plus`, `x`, `check`, and each label's `icon`) |
 | `messages` | English | Every sentence the component says |
 | `settings`, `mouse`, `quick`, `keys` | see types | The gesture's numbers, mouse swiping, how many specific labels sit beside the family button, the keys (`null` turns one off) |
 | `view`, `viewNames`, `onViewChange`, `announce` | `main` | The filter's view and names; where announcements go (default: one polite live region) |
+
+`wrapRow(id, content, { title, subtitle })`: the title names the menu button ("Actions for …") and heads the menu, so make it what the item says, not where it comes from; two rows from one source then never share a name. The source goes in `subtitle`.
+
+A chip, a toast and a status line use the same words for a label (`labelStatusText`): "Archived", "Archived · Done", "Copied".
 
 It returns `labelsOf`, `setLabels` (silent: fresh data arrived), `apply`, `remove`, `toggle`, `undo`, `view`/`setView`/`isVisible`, `counts`, `views`, `inUse`, `wrapRow`, `moreButton`, `openMenu`, `chips`, `filter`, `bindKeys` and `closeAll` (call before redrawing the list).
 

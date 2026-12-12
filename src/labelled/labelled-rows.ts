@@ -25,6 +25,7 @@ import {
   describeLabel,
   describeLabelChange,
   familyOf,
+  labelStatusText,
   inLabelView,
   labelViews,
   removeLabel,
@@ -113,8 +114,10 @@ export interface LabelledRowsOptions {
 }
 
 export interface WrapRowOptions {
-  /** The row's title: names its menu button and heads its sheet. */
+  /** The row's title: names its menu button and heads its sheet. Say what the item is, so two rows never share one. */
   title: string;
+  /** One quieter line under the title in the sheet (where the item comes from). */
+  subtitle?: string;
   /** Append the menu button to the row. Default true; pass false and place `moreButton` yourself. */
   more?: boolean;
 }
@@ -147,7 +150,7 @@ export interface LabelledRows {
   /** The row's menu button, for a host that places it itself. */
   moreButton(id: string, options: WrapRowOptions): HTMLButtonElement;
   /** Open the row's menu. */
-  openMenu(id: string, options: { title: string; family?: string }): LabelSheetHandle;
+  openMenu(id: string, options: { title: string; subtitle?: string; family?: string; anchor?: HTMLElement }): LabelSheetHandle;
   /** The item's labels as chips, or null when it has none. */
   chips(id: string): HTMLElement | null;
   /** The view chips with counts, for these items. */
@@ -156,7 +159,7 @@ export interface LabelledRows {
    * Act on single-letter keys while the list has focus. `idOf` maps the event's target to an
    * item id (or null). Returns a function that removes the listener.
    */
-  bindKeys(list: HTMLElement, idOf: (target: Element) => string | null, titleOf?: (id: string) => string): () => void;
+  bindKeys(list: HTMLElement, idOf: (target: Element) => string | null, rowOf?: (id: string) => string | WrapRowOptions): () => void;
   /** Close any open row and menu (before the host redraws). */
   closeAll(): void;
 }
@@ -229,9 +232,9 @@ export function createLabelledRows(options: LabelledRowsOptions = {}): LabelledR
     return changed;
   }
 
-  function act(id: string, action: LabelAction, via: LabelVia, title: string): void {
+  function act(id: string, action: LabelAction, via: LabelVia, row: WrapRowOptions, anchor?: HTMLElement): void {
     if (action.kind === 'more') {
-      api.openMenu(id, { title, family: action.family });
+      api.openMenu(id, { title: row.title, subtitle: row.subtitle, family: action.family, anchor });
       return;
     }
     commit(id, runLabelAction(scheme, labelsOf(id), action), via);
@@ -253,6 +256,8 @@ export function createLabelledRows(options: LabelledRowsOptions = {}): LabelledR
     labelsOf,
     setLabels(id, labels) {
       held.set(id, [...labels]);
+      // What undo would put back is no longer what the item held: reverting would overwrite the fresh labels.
+      if (last?.id === id) last = null;
     },
     apply: (id, labelId, via = 'api') => commit(id, applyLabel(scheme, labelsOf(id), labelId), via),
     remove: (id, labelId, via = 'api') => commit(id, removeLabel(scheme, labelsOf(id), labelId), via),
@@ -310,7 +315,7 @@ export function createLabelledRows(options: LabelledRowsOptions = {}): LabelledR
         icons: options.icons,
         onAction: (pressed, via, side) => {
           const action = lookup.get(`${side}:${pressed.id}`);
-          if (action) act(id, action, via, rowOptions.title);
+          if (action) act(id, action, via, rowOptions, more ?? undefined);
         },
       });
       row.element.setAttribute('data-labelled-id', id);
@@ -327,7 +332,7 @@ export function createLabelledRows(options: LabelledRowsOptions = {}): LabelledR
         'aria-label': fillMessage(messages.actionsFor, { title: rowOptions.title }),
         onClick: (e: Event) => {
           e.stopPropagation();
-          api.openMenu(id, { title: rowOptions.title });
+          api.openMenu(id, { title: rowOptions.title, subtitle: rowOptions.subtitle, anchor: e.currentTarget as HTMLElement });
         },
       }, icon ?? '⋯') as HTMLButtonElement;
     },
@@ -338,6 +343,8 @@ export function createLabelledRows(options: LabelledRowsOptions = {}): LabelledR
         labels: labelsOf(id),
         inUse: api.inUse(),
         title: menu.title,
+        subtitle: menu.subtitle,
+        anchor: menu.anchor,
         focusFamily: menu.family,
         actions: options.rowActions?.(id) ?? [],
         icons: options.icons,
@@ -356,9 +363,8 @@ export function createLabelledRows(options: LabelledRowsOptions = {}): LabelledR
         const def = describeLabel(scheme, label);
         const family = familyOf(scheme, label);
         const icon = (def.icon ?? family?.icon) !== undefined ? options.icons?.((def.icon ?? family?.icon)!) : undefined;
-        // The general label reads as the state the item is in ("Archived"), a specific one as family and name.
-        const text = family ? (family.id === label ? family.appliedText ?? family.name : `${family.name}: ${def.name}`) : def.name;
-        return el('span', { class: 'zodal-label-chip', 'data-label': label, 'data-family': family?.id }, icon ?? null, text);
+        // The same words a toast uses: "Archived", "Archived · Done", "Copied".
+        return el('span', { class: 'zodal-label-chip', 'data-label': label, 'data-family': family?.id }, icon ?? null, labelStatusText(scheme, label));
       }));
     },
     filter(ids) {
@@ -378,7 +384,7 @@ export function createLabelledRows(options: LabelledRowsOptions = {}): LabelledR
         }),
       );
     },
-    bindKeys(list, idOf, titleOf) {
+    bindKeys(list, idOf, rowOf) {
       const onKey = (e: KeyboardEvent) => {
         if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
         const target = e.target as Element;
@@ -399,7 +405,9 @@ export function createLabelledRows(options: LabelledRowsOptions = {}): LabelledR
           api.toggle(id, family.id, 'key');
         } else if (key === keys.menu) {
           e.preventDefault();
-          api.openMenu(id, { title: titleOf?.(id) ?? id });
+          const row = rowOf?.(id) ?? id;
+          const anchor = target.closest('.zodal-swipe')?.querySelector<HTMLElement>('.zodal-row-more') ?? undefined;
+          api.openMenu(id, { ...(typeof row === 'string' ? { title: row } : { title: row.title, subtitle: row.subtitle }), anchor });
         }
       };
       list.addEventListener('keydown', onKey);
