@@ -153,6 +153,20 @@ const draw = () => {
 
 The `ViewConfig` type is declared here structurally (`src/view-types.ts`), and `groupItems` is a local copy, because the `@zodal/ui` on npm this package builds against predates `toViewConfig`; any object of that shape works.
 
+## Labelled rows with swipe actions
+
+Rows that can be archived, saved or labelled, by a swipe, a menu or a key, and never deleted: a full swipe takes the side's label, a partial one shows the choices, and every action is also in the row's menu.
+
+```ts
+import { createLabelledRows } from '@zodal/ui-vanilla';
+
+const rows = createLabelledRows({ save: (id, labels) => store.setLabels(id, labels), onChange: () => { rows.closeAll(); redraw(); } });
+list.append(rows.wrapRow(item.id, renderRow(item), { title: item.title }));
+toolbar.append(rows.filter(ids)); // Inbox · Archive · Saved · All, with counts
+```
+
+The default scheme is Archive (Done, Stale, Filed, Noise) and Saved (Pinned, Follow up); pass your own families with `scheme`. With no bundler, load `dist/labelled-rows.iife.js` (about 39 KB, no Zod), which defines `ZodalLabelledRows`. `apply`, `remove` and `toggle` take one id or several (one change, one undo). The options, the keys, the styling properties and the accessibility contract: [docs/labelled-rows.md](docs/labelled-rows.md).
+
 ## Feedback on every press (on by default)
 
 Every pressable these renderers draw (operation buttons, collection and selection operations, an item with `onOpen`) acknowledges a press on itself at once and shows that work is going on:

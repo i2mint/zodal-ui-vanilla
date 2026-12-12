@@ -79,3 +79,23 @@ export type {
   BoundFieldProps,
   FieldRenderContext,
 } from './types.js';
+
+// Labelled rows: swipe a row to archive or save it, the same from a visible menu and from keys
+// (the label logic itself, its constants and the headless controller: import them from '@zodal/ui/logic')
+export { createLabelledRows, announcePolitely, DEFAULT_LABELLED_KEYS } from './labelled/labelled-rows.js';
+export type {
+  LabelledRows,
+  LabelledRowsOptions,
+  LabelledChange,
+  LabelledKeys,
+  LabelVia,
+  UndoOffer,
+  WrapRowOptions,
+} from './labelled/labelled-rows.js';
+export { createSwipeRow, closeOpenSwipeRow } from './labelled/swipe-row.js';
+export type { SwipeRowAction, SwipeRowHandle, SwipeRowOptions, SwipeVia } from './labelled/swipe-row.js';
+export { openLabelSheet } from './labelled/label-sheet.js';
+export type { LabelSheetHandle, LabelSheetOptions, RowAction, RowActionHandle } from './labelled/label-sheet.js';
+export { LABELLED_CSS, SHEET_WIDE_PX, installLabelledStyles } from './labelled/styles.js';
+export { DEFAULT_LABELLED_MESSAGES } from './labelled/messages.js';
+export type { LabelledMessages } from './labelled/messages.js';
