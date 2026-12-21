@@ -221,5 +221,12 @@ describe('toViewConfig output', () => {
     const view = renderCollectionView({ items: data, config: toViewConfig(collection, mode) });
     expect(view.textContent).toContain('Violin');
     expect(view.textContent).toContain('Flute');
+    expect(view.querySelector('.zodal-badge[data-value="strings"]')?.textContent).toBe('Strings');
+  });
+
+  it('groups by the vocabulary field, in vocabulary order', () => {
+    const view = renderCollectionView({ items: data, config: toViewConfig(collection, 'list', { groupBy: 'family' }) });
+    const ids = [...view.querySelectorAll('section.zodal-group')].map((g) => g.getAttribute('data-group-id'));
+    expect(ids).toEqual(['family:strings', 'family:winds']);
   });
 });
