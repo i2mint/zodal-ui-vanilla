@@ -237,7 +237,7 @@ describe('text and textarea renderers with history', () => {
   it('the textarea renderer takes only free text', () => {
     const registry = createVanillaRegistry();
     const resolveName = (zodType: string, extra: object = {}) =>
-      registry.explain({ zodType, editWidget: 'textarea', editable: true, visible: true, title: 'X', ...extra } as unknown as ResolvedFieldAffordance, { mode: 'form' })
+      registry.explain({ zodType, choice: zodType === 'enum' ? 'single' : null, editWidget: 'textarea', editable: true, visible: true, title: 'X', ...extra } as unknown as ResolvedFieldAffordance, { mode: 'form' })
         .filter((r: any) => r.score > 0).sort((a: any, b: any) => b.score - a.score)[0]?.name;
     expect(resolveName('string')).toBe('TextareaInput');
     expect(resolveName('array')).not.toBe('TextareaInput');
