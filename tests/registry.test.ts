@@ -14,6 +14,8 @@ function mockField(overrides: Partial<ResolvedFieldAffordance> = {}): ResolvedFi
     visible: true,
     title: 'Test',
     ...overrides,
+    // `choice` is what @zodal/ui's resolver derives from the schema; a stub states it by type.
+    choice: overrides.choice ?? ((overrides.zodType ?? 'string') === 'enum' ? 'single' : null),
   } as ResolvedFieldAffordance;
 }
 
@@ -176,5 +178,21 @@ describe('tag renderers in the registry', () => {
   it('respects editWidget: another widget declared on an array, or tags asked for on any field', () => {
     expect(winner(mockField({ zodType: 'array', editWidget: 'json' } as any), 'form')).not.toBe('TagInput');
     expect(winner(mockField({ zodType: 'string', editWidget: 'tags' } as any), 'form')).toBe('TagInput');
+  });
+});
+
+describe('adopted @zodal/ui helpers (#16)', () => {
+  it('SelectInput writes back typed values through selectedValue', async () => {
+    const registry = createVanillaRegistry();
+    const config = { name: 'n', label: 'N', type: 'select', required: false, options: [{ value: '1', label: 'One', raw: 1 }] } as any;
+    let written: unknown = 'unset';
+    const fa = formFieldAffordance(mockField({ zodType: 'enum' }), config);
+    const node = registry.resolve(fa, { mode: 'form' })!({ field: { value: 1, onChange: (v: unknown) => (written = v) }, config } as any) as HTMLElement;
+    const select = node.querySelector('select')!;
+    expect(select.value).toBe('1');
+    select.value = '1'; select.dispatchEvent(new Event('change'));
+    expect(written).toBe(1);
+    select.value = ''; select.dispatchEvent(new Event('change'));
+    expect(written).toBeUndefined();
   });
 });

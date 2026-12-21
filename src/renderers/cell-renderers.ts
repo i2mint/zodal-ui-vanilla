@@ -100,7 +100,7 @@ export const cellRenderers: RendererEntry<CellRenderer>[] = [
     name: 'DateCell',
   },
   {
-    tester: (field, ctx) => ctx.mode === 'cell' && field.zodType === 'enum' ? PRIORITY.DEFAULT : -1,
+    tester: (field, ctx) => ctx.mode === 'cell' && (field.zodType === 'enum' || field.choice === 'single') ? PRIORITY.DEFAULT : -1,
     renderer: badgeCell,
     name: 'BadgeCell',
   },

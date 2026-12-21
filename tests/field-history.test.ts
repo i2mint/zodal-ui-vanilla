@@ -237,12 +237,13 @@ describe('text and textarea renderers with history', () => {
   it('the textarea renderer takes only free text', () => {
     const registry = createVanillaRegistry();
     const resolveName = (zodType: string, extra: object = {}) =>
-      registry.explain({ zodType, editWidget: 'textarea', editable: true, visible: true, title: 'X', ...extra } as unknown as ResolvedFieldAffordance, { mode: 'form' })
+      registry.explain({ zodType, choice: zodType === 'enum' ? 'single' : null, editWidget: 'textarea', editable: true, visible: true, title: 'X', ...extra } as unknown as ResolvedFieldAffordance, { mode: 'form' })
         .filter((r: any) => r.score > 0).sort((a: any, b: any) => b.score - a.score)[0]?.name;
     expect(resolveName('string')).toBe('TextareaInput');
     expect(resolveName('array')).not.toBe('TextareaInput');
     expect(resolveName('number')).toBe('NumberInput');
-    expect(resolveName('enum')).toBe('SelectInput');
+    // A closed choice marked 'textarea' is no select to @zodal/ui's closedChoice; either way not a textarea.
+    expect(resolveName('enum')).not.toBe('TextareaInput');
     expect(resolveName('string', { storageRole: 'content' })).not.toBe('TextareaInput');
   });
 

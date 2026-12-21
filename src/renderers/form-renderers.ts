@@ -3,7 +3,7 @@
  * Plain DOM elements with native event listeners.
  */
 
-import { PRIORITY } from '@zodal/ui';
+import { PRIORITY, closedChoice, optionKey, selectedValue } from '@zodal/ui';
 import type { RendererEntry } from '@zodal/ui';
 import { el } from '../dom.js';
 import type { FormFieldProps } from '../types.js';
@@ -151,13 +151,8 @@ function selectInput({ field, config }: FormFieldProps): HTMLElement {
     required: config.required,
     disabled: config.disabled,
     onChange: (e: Event) => {
-      const value = (e.target as HTMLSelectElement).value;
-      // Write the option's `raw` back: a numeric choice must stay a number.
-      // `raw` is typed in @zodal/ui > 0.2.0 only (not yet on npm), hence the structural cast.
-      const option = ((config.options ?? []) as { value: string; raw?: unknown }[]).find((o) => o.value === value);
-      if (option) field.onChange(option.raw ?? option.value);
-      // The placeholder: clearing an optional field means no value, not ''.
-      else field.onChange(value === '' && !config.required ? undefined : value);
+      // The write-back (numeric/bigint choices stay typed, the placeholder clears) lives in @zodal/ui.
+      field.onChange(selectedValue(config, (e.target as HTMLSelectElement).value));
     },
   },
     el('option', { value: '' }, `Select ${config.label}...`),
@@ -166,7 +161,7 @@ function selectInput({ field, config }: FormFieldProps): HTMLElement {
     ),
   );
   // Set selected value after creation
-  (select as HTMLSelectElement).value = String(field.value ?? '');
+  (select as HTMLSelectElement).value = optionKey(config, field.value);
 
   return el('div', { class: 'zodal-field' },
     el('label', { for: config.name, class: 'zodal-label' }, config.label),
@@ -236,6 +231,8 @@ function copyableReadOnly({ field, config }: FormFieldProps): HTMLElement {
   );
 }
 
+const choiceTester = closedChoice();
+
 export const formRenderers: RendererEntry<FormRenderer>[] = [
   // A copyable value that cannot be edited: shown in full with a copy button.
   {
@@ -274,7 +271,10 @@ export const formRenderers: RendererEntry<FormRenderer>[] = [
     name: 'CheckboxInput',
   },
   {
-    tester: (field, ctx) => ctx.mode === 'form' && (field.editWidget === 'select' || field.zodType === 'enum') ? PRIORITY.DEFAULT : -1,
+    tester: (field, ctx) => {
+      if (ctx.mode !== 'form') return -1;
+      return field.editWidget === 'select' ? PRIORITY.DEFAULT : choiceTester(field, ctx);
+    },
     renderer: selectInput,
     name: 'SelectInput',
   },
