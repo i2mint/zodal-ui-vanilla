@@ -182,7 +182,7 @@ describe('tag renderers in the registry', () => {
 });
 
 describe('adopted @zodal/ui helpers (#16)', () => {
-  it('SelectInput writes back typed values through selectedValue', async () => {
+  it('SelectInput writes back typed values through selectedValue', () => {
     const registry = createVanillaRegistry();
     const config = { name: 'n', label: 'N', type: 'select', required: false, options: [{ value: '1', label: 'One', raw: 1 }] } as any;
     let written: unknown = 'unset';
@@ -194,5 +194,21 @@ describe('adopted @zodal/ui helpers (#16)', () => {
     expect(written).toBe(1);
     select.value = ''; select.dispatchEvent(new Event('change'));
     expect(written).toBeUndefined();
+  });
+});
+
+describe('select resolution by closed choice (#16 review)', () => {
+  const registry = createVanillaRegistry();
+  const top = (f: object) => registry.explain(f as ResolvedFieldAffordance, { mode: 'form' }).filter((r) => r.score > 0)[0]?.name;
+  const base = { editable: true, visible: true, title: 'X' };
+  it('a closed choice with a widget this package lacks is still a select', () => {
+    expect(top({ ...base, zodType: 'enum', choice: 'single', editWidget: 'radio' })).toBe('SelectInput');
+    expect(top({ ...base, zodType: 'literal', choice: 'single' })).toBe('SelectInput');
+  });
+  it('a hand-built enum stub without choice stays a select', () => {
+    expect(top({ ...base, zodType: 'enum' })).toBe('SelectInput');
+  });
+  it('an explicit select beats the type renderer (curated choices on a string)', () => {
+    expect(top({ ...base, zodType: 'string', choice: 'single', editWidget: 'select' })).toBe('SelectInput');
   });
 });

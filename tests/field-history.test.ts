@@ -242,8 +242,7 @@ describe('text and textarea renderers with history', () => {
     expect(resolveName('string')).toBe('TextareaInput');
     expect(resolveName('array')).not.toBe('TextareaInput');
     expect(resolveName('number')).toBe('NumberInput');
-    // A closed choice marked 'textarea' is no select to @zodal/ui's closedChoice; either way not a textarea.
-    expect(resolveName('enum')).not.toBe('TextareaInput');
+    expect(resolveName('enum')).toBe('SelectInput');
     expect(resolveName('string', { storageRole: 'content' })).not.toBe('TextareaInput');
   });
 

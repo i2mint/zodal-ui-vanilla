@@ -273,7 +273,12 @@ export const formRenderers: RendererEntry<FormRenderer>[] = [
   {
     tester: (field, ctx) => {
       if (ctx.mode !== 'form') return -1;
-      return field.editWidget === 'select' ? PRIORITY.DEFAULT : choiceTester(field, ctx);
+      // An explicit select beats a type renderer (a curated-choices string is still a select).
+      if (field.editWidget === 'select') return PRIORITY.LIBRARY;
+      if (choiceTester(field, ctx) > 0) return PRIORITY.DEFAULT;
+      // A closed choice asking for a widget this package lacks (radio, textarea) still edits as a select,
+      // not read-only; hand-built affordances may omit `choice`, so an enum counts too.
+      return field.choice === 'single' || field.zodType === 'enum' ? PRIORITY.FALLBACK + 1 : -1;
     },
     renderer: selectInput,
     name: 'SelectInput',
