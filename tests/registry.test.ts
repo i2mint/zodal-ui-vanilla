@@ -210,5 +210,11 @@ describe('select resolution by closed choice (#16 review)', () => {
   });
   it('an explicit select beats the type renderer (curated choices on a string)', () => {
     expect(top({ ...base, zodType: 'string', choice: 'single', editWidget: 'select' })).toBe('SelectInput');
+
+describe('containsAll on an array (#9)', () => {
+  it('resolves the AND chip filter', () => {
+    const registry = createVanillaRegistry();
+    const field = mockField({ zodType: 'array', filterable: 'containsAll' } as any);
+    expect(registry.explain(field, { mode: 'filter' })[0]?.name).toBe('ChipFilterAll');
   });
 });
