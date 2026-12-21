@@ -1,9 +1,12 @@
 import { describe, it, expect, vi } from 'vitest';
 import { renderCollectionView, renderGridCard, renderListItem, groupItems, groupId } from '../src/index.js';
 import type { ViewConfig, ViewGroupConfig } from '../src/index.js';
+import { z } from 'zod';
+import { defineCollection } from '@zodal/core';
+import { toViewConfig } from '@zodal/ui';
 
-// Built by hand: the shape `toViewConfig(collection, mode)` returns in @zodal/ui (#14), which
-// the @zodal/ui on npm this package builds against does not have yet.
+// Built by hand: the shape `toViewConfig(collection, mode)` returns in @zodal/ui; the last test
+// renders its real output.
 const group: ViewGroupConfig = {
   field: 'class', label: 'Class', collapsible: true, defaultState: 'expanded', multiValued: false, multiValue: 'duplicate',
   order: [{ value: 'strings', label: 'Strings' }, { value: 'winds', label: 'Winds' }],
@@ -203,5 +206,27 @@ describe('theme tokens (zodal#165)', () => {
     for (const t of ['--background', '--foreground', '--border', '--radius']) expect(joined).toContain(`var(${t},`);
     // two token sets resolve through the same rules: nothing outside var() fallbacks names a colour
     expect(joined.replace(/var\([^)]*\)/g, '')).not.toMatch(/#[0-9a-f]{3,6}|rgb\(/i);
+  });
+});
+
+describe('toViewConfig output', () => {
+  const Instrument = z.object({ id: z.string(), name: z.string(), family: z.enum(['strings', 'winds']) });
+  const collection = defineCollection(Instrument);
+  const data = [
+    { id: 'a', name: 'Violin', family: 'strings' as const },
+    { id: 'b', name: 'Flute', family: 'winds' as const },
+  ];
+
+  it.each(['list', 'grid'] as const)('renders the %s view @zodal/ui builds from a collection', (mode) => {
+    const view = renderCollectionView({ items: data, config: toViewConfig(collection, mode) });
+    expect(view.textContent).toContain('Violin');
+    expect(view.textContent).toContain('Flute');
+    expect(view.querySelector('.zodal-badge[data-value="strings"]')?.textContent).toBe('Strings');
+  });
+
+  it('groups by the vocabulary field, in vocabulary order', () => {
+    const view = renderCollectionView({ items: data, config: toViewConfig(collection, 'list', { groupBy: 'family' }) });
+    const ids = [...view.querySelectorAll('section.zodal-group')].map((g) => g.getAttribute('data-group-id'));
+    expect(ids).toEqual(['family:strings', 'family:winds']);
   });
 });

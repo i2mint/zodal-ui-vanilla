@@ -152,7 +152,7 @@ const draw = () => {
 
 `renderListItem` and `renderGridCard` draw one item; `renderValue` lets a registry cell renderer draw a field. A group header click toggles the group in place and calls `onToggleGroup`. Classes: `.zodal-view`, `.zodal-group`, `.zodal-group-header`, `.zodal-list-item`, `.zodal-card`, `.zodal-badge`, `.zodal-view-secondary`, `.zodal-view-actions`, `.zodal-view-toolbar`.
 
-The `ViewConfig` type is declared here structurally (`src/view-types.ts`), and `groupItems` is a local copy, because the `@zodal/ui` on npm this package builds against predates `toViewConfig`; any object of that shape works.
+`ViewConfig`, `groupItems` and `groupId` are re-exported from `@zodal/ui`; the item views take its `list` and `grid` kinds (a kanban config is a type error). `ViewOperationConfig.variant` is the library's closed set (`default`, `destructive`, `secondary`, `ghost`).
 
 ## Labelled rows with swipe actions
 
@@ -264,7 +264,7 @@ for (const f of fields) {
 
 A fieldset draws its children through the `registry` you pass in its props (so your overrides apply inside it), else through `renderField`, else through this package's default registry. A disabled fieldset disables every child, and a secret child that is typed and then emptied keeps the stored secret.
 
-The `OptionsFormField` type is declared here structurally (`src/options-form-types.ts`), like `ViewConfig`. Classes: `.zodal-fieldset`, `.zodal-code-note`.
+The `OptionsFormField` type is declared here structurally (`src/options-form-types.ts`). Classes: `.zodal-fieldset`, `.zodal-code-note`.
 
 ## Operation icons, overflow menu and theme tokens
 

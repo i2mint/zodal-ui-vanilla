@@ -21,8 +21,11 @@
 import { el } from '../dom.js';
 import { wirePress } from '../press.js';
 import { FEEDBACK_MS, operationKey, type OperationStatusSource } from '../action-feedback.js';
-import { groupItems } from '../group-items.js';
-import type { ViewConfig, ViewFieldConfig, ViewOperationConfig } from '../view-types.js';
+import { groupItems } from '@zodal/ui';
+import type { ViewConfig, ViewFieldConfig, ViewOperationConfig } from '@zodal/ui';
+
+/** The item views this package draws: `@zodal/ui`'s `ViewConfig` also has a kanban kind, which it does not. */
+type ItemViewConfig = Extract<ViewConfig, { kind: 'list' | 'grid' }>;
 
 type Item = Record<string, unknown>;
 
@@ -34,7 +37,7 @@ export interface ItemViewProps {
   /** The item. */
   item: Item;
   /** The view config (`toViewConfig(collection, 'list' | 'grid')`). */
-  config: ViewConfig;
+  config: ItemViewConfig;
   /** Is the item selected? */
   selected?: boolean;
   /** Called when the selection checkbox changes. Without it, no checkbox is drawn. */
@@ -156,7 +159,7 @@ const DASH = '—';
 let groupSeq = 0;
 
 /** The item's id, as a string. */
-export function itemId(item: Item, config: ViewConfig): string {
+export function itemId(item: Item, config: ItemViewConfig): string {
   return String(item[config.idField] ?? '');
 }
 
@@ -276,13 +279,13 @@ function selectBox(props: ItemViewProps): HTMLElement | null {
   });
 }
 
-function labelText(item: Item, config: ViewConfig): string {
+function labelText(item: Item, config: ItemViewConfig): string {
   const f = config.fields.label;
   const v = f ? item[f.name] : undefined;
   return v === null || v === undefined || v === '' ? itemId(item, config) : String(v);
 }
 
-function imageNode(item: Item, config: ViewConfig, cls: string): HTMLElement | null {
+function imageNode(item: Item, config: ItemViewConfig, cls: string): HTMLElement | null {
   const f = config.fields.image;
   if (!f) return null;
   const url = imageUrl(item[f.name]);
@@ -291,7 +294,7 @@ function imageNode(item: Item, config: ViewConfig, cls: string): HTMLElement | n
 }
 
 /** A placeholder item in the final layout (a first load): the label and secondary lines as bars. */
-function skeletonItem(config: ViewConfig): HTMLElement {
+function skeletonItem(config: ItemViewConfig): HTMLElement {
   const bars = [el('div', { class: 'zodal-skeleton zodal-skeleton-label' })];
   for (let i = 0; i < Math.min(config.fields.secondary.length, 2); i++) bars.push(el('div', { class: 'zodal-skeleton zodal-skeleton-line' }));
   return config.kind === 'grid'

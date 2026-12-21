@@ -14,8 +14,6 @@ src/
   dom.ts               — Internal el() DOM helper, uniqueId, VISUALLY_HIDDEN (NOT exported)
   option-label.ts      — optionOf/cellLabel: a value's option label from ColumnConfig.meta.options (cells and chips)
   action-feedback.ts   — Re-export of @zodal/ui's feedback machine (FEEDBACK_MS, feedbackFor, createActionFeedback, ...)
-  view-types.ts        — Structural ViewConfig (mirror of @zodal/ui's toViewConfig output; npm 0.2.0 lacks it)
-  group-items.ts       — Local copy of @zodal/ui groupItems/groupId (same reason)
   history-types.ts     — Structural FieldHistoryStore/HistoryEntry (npm @zodal/ui 0.2.0 lacks them)
   field-history.ts     — Field input history: createFieldHistoryState, attachFieldHistory (button + popover list)
   labelled/            — Labelled rows with swipe actions (docs/labelled-rows.md, Decision 11)
