@@ -338,6 +338,17 @@ describe('ChipFilterAll (containsAll)', () => {
     expect(onChange).toHaveBeenLastCalledWith(undefined);
   });
 
+  it('takes the AND from the field config when the plain chipFilter is used, and the caption is overridable', () => {
+    const root = mount(chipFilter({ field: { value: undefined, onChange: vi.fn() }, config: filterConfig({ options: opts, filterType: 'containsAll' }) }));
+    expect(root.textContent).toContain('Tags has all of');
+    const custom = mount(createChipFilter({}, { match: 'all', allOf: 'contient tous' })({ field: { value: undefined, onChange: vi.fn() }, config: filterConfig({ options: opts }) }));
+    expect(custom.textContent).toContain('Tags contient tous');
+  });
+
+  it('ignores members of an and that are not conditions', () => {
+    expect(fromContainsAllFilter({ and: [{ or: [] }, { field: 'tags', operator: 'arrayContains', value: 'red' }] })).toEqual(['red']);
+  });
+
   it('reads back what it emitted', () => {
     const emitted = toContainsAllFilter('tags', ['red', 'blue']);
     expect(fromContainsAllFilter(emitted)).toEqual(['red', 'blue']);

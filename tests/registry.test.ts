@@ -217,4 +217,9 @@ describe('containsAll on an array (#9)', () => {
     const field = mockField({ zodType: 'array', filterable: 'containsAll' } as any);
     expect(registry.explain(field, { mode: 'filter' })[0]?.name).toBe('ChipFilterAll');
   });
+  it('leaves containsAll on a string field to the text filter', () => {
+    const registry = createVanillaRegistry();
+    const field = mockField({ zodType: 'string', filterable: 'containsAll' } as any);
+    expect(registry.explain(field, { mode: 'filter' })[0]?.name).toBe('TextFilter (fallback)');
+  });
 });

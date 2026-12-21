@@ -56,8 +56,10 @@ export {
   chipFilterAll,
   toContainsAllFilter,
   fromContainsAllFilter,
+  DEFAULT_ALL_OF_CAPTION,
   chipCell,
 } from './renderers/tag-renderers.js';
+export type { ChipFilterMatch } from './renderers/tag-renderers.js';
 export {
   DEFAULT_TAG_MESSAGES,
   DEFAULT_TAG_SETTINGS,

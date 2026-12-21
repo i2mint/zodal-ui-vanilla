@@ -389,8 +389,8 @@ export const tagInput = createTagInput();
 /** How a chip filter combines its chips: `any` is OR (`contains`), `all` is AND (`containsAll`). */
 export type ChipFilterMatch = 'any' | 'all';
 
-/** The connective said in words for `containsAll` (`TagMessages.anyOf` covers OR). */
-const ALL_OF_CAPTION = 'has all of';
+/** The connective said in words for `containsAll` (`TagMessages.anyOf` covers OR); override it via `allOf`. */
+export const DEFAULT_ALL_OF_CAPTION = 'has all of';
 
 /**
  * What an AND chip filter emits: one `arrayContains` per chip under `and` (a single chip is
@@ -400,13 +400,17 @@ const ALL_OF_CAPTION = 'has all of';
 export function toContainsAllFilter(field: string, values: readonly unknown[]): FilterExpression | undefined {
   if (values.length === 0) return undefined;
   const conditions = values.map((value): FilterExpression => ({ field, operator: 'arrayContains', value }));
+  // One chip is the bare condition; two or more are an `and`. (Same shape as @zodal/ui's saved-view filters.)
   return conditions.length === 1 ? conditions[0] : { and: conditions };
 }
 
 /** Read an AND chip filter's selection back: what `toContainsAllFilter` emitted, or anything `fromContainsFilter` reads. */
 export function fromContainsAllFilter(value: unknown): unknown[] {
   const conditions = (value as { and?: unknown } | null)?.and;
-  if (Array.isArray(conditions)) return conditions.flatMap((c) => fromContainsFilter(c));
+  if (Array.isArray(conditions)) {
+    // Only plain conditions count: anything else (a nested or/and) is not this widget's value.
+    return conditions.flatMap((c) => (c && typeof c === 'object' && 'operator' in c ? fromContainsFilter(c) : []));
+  }
   return fromContainsFilter(value);
 }
 
@@ -417,18 +421,22 @@ export function fromContainsAllFilter(value: unknown): unknown[] {
  * options show as toggle chips (`<button aria-pressed>`); more options, or none (free text and
  * `suggest`), give a type-ahead chip input.
  */
-export function createChipFilter(settings: Partial<TagSettings> = {}, { match = 'any' }: { match?: ChipFilterMatch } = {}) {
+export function createChipFilter(
+  settings: Partial<TagSettings> = {},
+  { match, allOf = DEFAULT_ALL_OF_CAPTION }: { match?: ChipFilterMatch; allOf?: string } = {},
+) {
   const s = resolveTagSettings(settings);
-  const all = match === 'all';
-  const read = all ? fromContainsAllFilter : fromContainsFilter;
-  const write = all ? toContainsAllFilter : toContainsFilter;
   return function chipFilter({ field, config, context }: FilterFieldProps): HTMLElement {
+    // Unless fixed by the factory, the field's own filter type decides: `containsAll` is AND.
+    const all = (match ?? ((config as { filterType?: string }).filterType === 'containsAll' ? 'all' : 'any')) === 'all';
+    const read = all ? fromContainsAllFilter : fromContainsFilter;
+    const write = all ? toContainsAllFilter : toContainsFilter;
     let values = read(field.value);
     const emit = () => field.onChange(write(config.name, values));
     const options = config.options ?? [];
     const captionId = uniqueId('zodal-chip-filter');
     // Say the connective in words, at the point of use (faceted-filter-ux).
-    const caption = el('span', { id: captionId, class: 'zodal-filter-caption' }, `${config.label} ${all ? ALL_OF_CAPTION : s.messages.anyOf}`);
+    const caption = el('span', { id: captionId, class: 'zodal-filter-caption' }, `${config.label} ${all ? allOf : s.messages.anyOf}`);
     const group = (...children: HTMLElement[]) =>
       el('div', { role: 'group', 'aria-labelledby': captionId, class: 'zodal-filter zodal-filter-chips' }, caption, ...children);
 
