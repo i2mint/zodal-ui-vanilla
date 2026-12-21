@@ -212,3 +212,16 @@ describe('select resolution by closed choice (#16 review)', () => {
     expect(top({ ...base, zodType: 'string', choice: 'single', editWidget: 'select' })).toBe('SelectInput');
   });
 });
+
+describe('containsAll on an array (#9)', () => {
+  it('resolves the AND chip filter', () => {
+    const registry = createVanillaRegistry();
+    const field = mockField({ zodType: 'array', filterable: 'containsAll' } as any);
+    expect(registry.explain(field, { mode: 'filter' })[0]?.name).toBe('ChipFilterAll');
+  });
+  it('leaves containsAll on a string field to the text filter', () => {
+    const registry = createVanillaRegistry();
+    const field = mockField({ zodType: 'string', filterable: 'containsAll' } as any);
+    expect(registry.explain(field, { mode: 'filter' })[0]?.name).toBe('TextFilter (fallback)');
+  });
+});

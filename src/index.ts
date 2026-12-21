@@ -53,8 +53,13 @@ export {
   createChipCell,
   tagInput,
   chipFilter,
+  chipFilterAll,
+  toContainsAllFilter,
+  fromContainsAllFilter,
+  DEFAULT_ALL_OF_CAPTION,
   chipCell,
 } from './renderers/tag-renderers.js';
+export type { ChipFilterMatch } from './renderers/tag-renderers.js';
 export {
   DEFAULT_TAG_MESSAGES,
   DEFAULT_TAG_SETTINGS,
@@ -62,7 +67,7 @@ export {
   toContainsFilter,
   fromContainsFilter,
   createSuggestionController,
-} from './tag-logic.js';
+} from '@zodal/ui';
 export type {
   TagMessages,
   TagSettings,
@@ -70,7 +75,7 @@ export type {
   TagOption,
   SuggestionState,
   SuggestionController,
-} from './tag-logic.js';
+} from '@zodal/ui';
 export type {
   CellProps,
   FormFieldProps,

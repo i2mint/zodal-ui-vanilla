@@ -18,7 +18,6 @@ src/
   group-items.ts       — Local copy of @zodal/ui groupItems/groupId (same reason)
   history-types.ts     — Structural FieldHistoryStore/HistoryEntry (npm @zodal/ui 0.2.0 lacks them)
   field-history.ts     — Field input history: createFieldHistoryState, attachFieldHistory (button + popover list)
-  tag-logic.ts         — Framework-free tag logic: draft resolution, option matching, the contains-filter value, suggestion pacing (mirrored in ui-shadcn; keep the copies identical)
   labelled/            — Labelled rows with swipe actions (docs/labelled-rows.md, Decision 11)
     labelled-rows.ts   — createLabelledRows: the DOM over @zodal/ui/logic's createLabelController (wrapRow, menu, chips, filter, keys)
     swipe-row.ts       — createSwipeRow: Pointer Events over @zodal/ui/logic's swipe machine; one open row per document
@@ -30,13 +29,12 @@ src/
     cell-renderers.ts  — Table cell renderers (text, number, boolean, date, badge, array → chips, currency)
     form-renderers.ts  — Form field renderers (text, textarea, number, checkbox, select, date, tags); text/textarea attach history
     filter-renderers.ts — Filter widget renderers (text, select, range, boolean, chip filter)
-    tag-renderers.ts   — Tag widgets: createTagInput / createChipFilter / createChipCell
+    tag-renderers.ts   — Tag widgets over @zodal/ui's tag logic (draft resolution, matching, filter value, suggestion pacing): createTagInput / createChipFilter (any = contains, all = containsAll) / createChipCell
     view-renderers.ts  — Collection view: renderCollectionView, renderListItem, renderGridCard
     content-renderers.ts — ContentRef cell and file-upload form field
 tests/
   registry.test.ts     — Registry resolution tests, incl. "no winner changes for non-array fields"
   renderers.test.ts    — DOM output + event binding tests
-  tag-logic.test.ts    — Tag logic (draft resolution, filter value, suggestion pacing)
   tag-renderers.test.ts — Tag widgets in jsdom (keyboard, ARIA, suggest, raw values, overflow)
   labelled-rows.test.ts — Swipe row, sheet and labelled rows in jsdom (synthetic pointer events); real touch is tested by the first host
 ```

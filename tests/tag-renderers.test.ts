@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { FormFieldConfig, FilterFieldConfig, ColumnConfig, RendererContext } from '@zodal/ui';
-import { createTagInput, createChipFilter, createChipCell, tagInput, chipFilter, chipCell } from '../src/index.js';
+import { createTagInput, createChipFilter, createChipCell, tagInput, chipFilter, chipFilterAll, toContainsAllFilter, fromContainsAllFilter, chipCell } from '../src/index.js';
 
 // ---------------------------------------------------------------------------
 // helpers
@@ -317,6 +317,46 @@ describe('TagInput with context.suggest', () => {
 function filterConfig(overrides: Partial<FilterFieldConfig> = {}): FilterFieldConfig {
   return { name: 'tags', label: 'Tags', filterType: 'contains', zodType: 'array', ...overrides } as FilterFieldConfig;
 }
+
+describe('ChipFilterAll (containsAll)', () => {
+  const opts = [{ label: 'Red', value: 'red' }, { label: 'Blue', value: 'blue' }];
+
+  it('says "has all of" and emits one arrayContains per chip under and', () => {
+    const onChange = vi.fn();
+    const root = mount(chipFilterAll({ field: { value: undefined, onChange }, config: filterConfig({ options: opts, filterType: 'containsAll' }) }));
+    expect(root.textContent).toContain('Tags has all of');
+    const [red, blue] = [...root.querySelectorAll<HTMLButtonElement>('button')];
+    red.click();
+    expect(onChange).toHaveBeenLastCalledWith({ field: 'tags', operator: 'arrayContains', value: 'red' });
+    blue.click();
+    expect(onChange).toHaveBeenLastCalledWith({ and: [
+      { field: 'tags', operator: 'arrayContains', value: 'red' },
+      { field: 'tags', operator: 'arrayContains', value: 'blue' },
+    ] });
+    red.click();
+    blue.click();
+    expect(onChange).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it('takes the AND from the field config when the plain chipFilter is used, and the caption is overridable', () => {
+    const root = mount(chipFilter({ field: { value: undefined, onChange: vi.fn() }, config: filterConfig({ options: opts, filterType: 'containsAll' }) }));
+    expect(root.textContent).toContain('Tags has all of');
+    const custom = mount(createChipFilter({}, { match: 'all', allOf: 'contient tous' })({ field: { value: undefined, onChange: vi.fn() }, config: filterConfig({ options: opts }) }));
+    expect(custom.textContent).toContain('Tags contient tous');
+  });
+
+  it('ignores members of an and that are not conditions', () => {
+    expect(fromContainsAllFilter({ and: [{ or: [] }, { field: 'tags', operator: 'arrayContains', value: 'red' }] })).toEqual(['red']);
+  });
+
+  it('reads back what it emitted', () => {
+    const emitted = toContainsAllFilter('tags', ['red', 'blue']);
+    expect(fromContainsAllFilter(emitted)).toEqual(['red', 'blue']);
+    expect(fromContainsAllFilter(undefined)).toEqual([]);
+    const root = mount(chipFilterAll({ field: { value: emitted, onChange: vi.fn() }, config: filterConfig({ options: opts, filterType: 'containsAll' }) }));
+    expect([...root.querySelectorAll('button')].map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'true']);
+  });
+});
 
 describe('ChipFilter', () => {
   const opts = [{ label: 'Red', value: 'red' }, { label: 'Blue', value: 'blue' }];

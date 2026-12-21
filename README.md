@@ -77,6 +77,7 @@ for (const col of columns) {
 | RangeFilter | range | Min/Max number inputs |
 | BooleanFilter | boolean | All/Yes/No dropdown |
 | ChipFilter | `contains` on an array | Toggle chips ("Tags is any of"), or a type-ahead when options are many or absent; emits `arrayContainsAny` |
+| ChipFilterAll | `containsAll` on an array | The same chips, "Tags has all of" (override with `createChipFilter(settings, { allOf })`); emits one `arrayContains` per chip under `and` (a single chip is the bare condition); `toContainsAllFilter` / `fromContainsAllFilter` |
 
 ## Tag fields
 
