@@ -21,8 +21,8 @@
 import { el } from '../dom.js';
 import { wirePress } from '../press.js';
 import { FEEDBACK_MS, operationKey, type OperationStatusSource } from '../action-feedback.js';
-import { groupItems } from '../group-items.js';
-import type { ViewConfig, ViewFieldConfig, ViewOperationConfig } from '../view-types.js';
+import { groupItems } from '@zodal/ui';
+import type { ViewConfig, ViewFieldConfig, ViewOperationConfig } from '@zodal/ui';
 
 type Item = Record<string, unknown>;
 
