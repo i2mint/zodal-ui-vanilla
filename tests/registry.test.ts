@@ -210,6 +210,8 @@ describe('select resolution by closed choice (#16 review)', () => {
   });
   it('an explicit select beats the type renderer (curated choices on a string)', () => {
     expect(top({ ...base, zodType: 'string', choice: 'single', editWidget: 'select' })).toBe('SelectInput');
+  });
+});
 
 describe('containsAll on an array (#9)', () => {
   it('resolves the AND chip filter', () => {
