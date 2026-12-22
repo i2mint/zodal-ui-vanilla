@@ -109,6 +109,14 @@ export interface WrapRowOptions {
   more?: boolean;
 }
 
+/**
+ * A view held by the host (its address bar, its store) in place of the rows' own: `view` is the one
+ * showing, and `onSelect` hears a press on a chip. A press leaves `view()` alone.
+ */
+export type FilterOptions =
+  | { view?: undefined; onSelect?: (viewId: string) => void }
+  | { view: string; onSelect: (viewId: string) => void };
+
 export interface LabelledRows {
   scheme: LabelScheme;
   /** The headless half, for a host that wants it bare. */
@@ -126,7 +134,7 @@ export interface LabelledRows {
   undo(): boolean;
   view(): string;
   setView(viewId: string): void;
-  /** Is the item in the view showing? */
+  /** Is the item in the view showing? For a view the host holds, `controller.inView(id, view)`. */
   isVisible(id: string): boolean;
   /** How many of these items each view holds. */
   counts(ids: readonly string[]): Record<string, number>;
@@ -143,7 +151,7 @@ export interface LabelledRows {
   /** The item's labels as chips, or null when it has none. */
   chips(id: string): HTMLElement | null;
   /** The view chips with counts, for these items. */
-  filter(ids: readonly string[]): HTMLElement;
+  filter(ids: readonly string[], options?: FilterOptions): HTMLElement;
   /**
    * Act on single-letter keys while the list has focus. `idOf` maps the event's target to an
    * item id (or null). Returns a function that removes the listener.
@@ -312,10 +320,12 @@ export function createLabelledRows(options: LabelledRowsOptions = {}): LabelledR
         return el('span', { class: 'zodal-label-chip', 'data-label': label, 'data-family': family?.id }, icon ?? null, labelStatusText(scheme, label));
       }));
     },
-    filter(ids) {
+    filter(ids, filtering = {}) {
       if (typeof document !== 'undefined') installLabelledStyles(document);
+      const current = filtering.view ?? view;
+      const select = filtering.onSelect ?? api.setView;
       const counts = api.counts(ids);
-      const shown = api.views(ids).filter((v) => v.kind === 'main' || v.kind === 'all' || v.id === view || (counts[v.id] ?? 0) > 0);
+      const shown = api.views(ids).filter((v) => v.kind === 'main' || v.kind === 'all' || v.id === current || (counts[v.id] ?? 0) > 0);
       return el('div', { class: 'zodal-label-filter', role: 'group', 'aria-label': messages.show },
         ...shown.map((v) => {
           const icon = v.icon !== undefined ? options.icons?.(v.icon) : undefined;
@@ -323,8 +333,8 @@ export function createLabelledRows(options: LabelledRowsOptions = {}): LabelledR
             type: 'button',
             class: 'zodal-filter-chip',
             'data-view': v.id,
-            'aria-pressed': String(v.id === view),
-            onClick: () => api.setView(v.id),
+            'aria-pressed': String(v.id === current),
+            onClick: () => select(v.id),
           }, icon ?? null, v.name, el('span', { class: 'zodal-filter-count' }, String(counts[v.id] ?? 0)));
         }),
       );

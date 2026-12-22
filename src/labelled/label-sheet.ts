@@ -50,6 +50,10 @@ export interface RowActionHandle {
   setText(text: string): void;
   /** Close the menu (for a `keepOpen` action, when it is done). */
   close(): void;
+  /** Close the menu after `ms`, unless the person does something else in it meanwhile. */
+  closeAfter(ms: number): void;
+  /** The row pressed. */
+  element: HTMLElement;
 }
 
 export interface LabelSheetOptions {
@@ -96,6 +100,16 @@ export function openLabelSheet(options: LabelSheetOptions): LabelSheetHandle {
   const inUse = [...(options.inUse ?? [])];
   const titleId = uniqueId('zodal-sheet-title');
   let closed = false;
+  let closing: ReturnType<typeof setTimeout> | undefined;
+  /** Presses and keys in the menu so far. */
+  let used = 0;
+  const keepOpen = () => {
+    used += 1;
+    clearTimeout(closing);
+  };
+  // What a row that stays open says ("Copied"), for a screen reader: outside the buttons, whose insides are not announced.
+  const status = el('div', { role: 'status', 'data-zodal-status': '' });
+  Object.assign(status.style, { position: 'absolute', width: '1px', height: '1px', margin: '-1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' });
 
   const icon = (name: string | undefined): Node | null => {
     const node = name !== undefined ? options.icons?.(name) : undefined;
@@ -105,6 +119,7 @@ export function openLabelSheet(options: LabelSheetOptions): LabelSheetHandle {
   function close(): void {
     if (closed) return;
     closed = true;
+    keepOpen();
     view?.removeEventListener('resize', place);
     view?.removeEventListener('pagehide', close);
     doc.removeEventListener('scroll', place, true);
@@ -213,17 +228,32 @@ export function openLabelSheet(options: LabelSheetOptions): LabelSheetHandle {
 
   function actionItem(action: RowAction): HTMLElement {
     const text = el('span', { class: 'zodal-sheet-text' }, action.name, action.hint ? el('span', { class: 'zodal-sheet-hint' }, action.hint) : null);
-    const handle: RowActionHandle = { setText: (said) => { text.textContent = said; }, close };
-    return el('button', {
+    const button: HTMLButtonElement = el('button', {
       type: 'button',
       class: 'zodal-sheet-item',
       'data-action': action.id,
       'data-variant': action.variant,
       onClick: () => {
         if (!action.keepOpen) close();
-        options.onAction?.(action, handle);
+        const pressedAt = used;
+        options.onAction?.(action, {
+          element: button,
+          setText: (words) => {
+            text.textContent = words;
+            status.textContent = '';
+            status.textContent = words;
+          },
+          close,
+          closeAfter: (ms) => {
+            // Used since the press (a slow clipboard): leave the menu open.
+            if (used !== pressedAt) return;
+            clearTimeout(closing);
+            closing = setTimeout(close, ms);
+          },
+        });
       },
-    }, icon(action.icon), text);
+    }, icon(action.icon), text) as HTMLButtonElement;
+    return button;
   }
 
   function actionSection(): HTMLElement | null {
@@ -286,7 +316,10 @@ export function openLabelSheet(options: LabelSheetOptions): LabelSheetHandle {
     freeSection(),
     newLabelSection(),
     endSection(),
+    status,
   ) as HTMLDialogElement;
+  // Anything else done in the menu (a press, typing) takes back a pending close.
+  for (const type of ['pointerdown', 'keydown', 'input', 'click']) dialog.addEventListener(type, keepOpen, true);
 
   // Escape (the dialog's own `cancel`), a press on the backdrop, and Up/Down between items.
   dialog.addEventListener('cancel', (e) => { e.preventDefault(); close(); });

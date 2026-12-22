@@ -12,16 +12,13 @@
  * visible label where the value is not shown. Starter: thorwhalen/annals `copyButton`/`copyField`.
  */
 
+import { COPIED_MS, copyText, type CopyOutcome } from './copy-text.js';
 import { el } from './dom.js';
-import { FEEDBACK_MS } from './action-feedback.js';
 import { wirePress } from './press.js';
 
-/** How long "Copied" stays (a beat longer than the flow threshold); "Selected" stays twice that. */
-export const COPIED_MS = FEEDBACK_MS.flow + 600;
+export { copyText, COPIED_MS };
+export type { CopyOutcome };
 const HAPTIC_MS = 12;
-
-/** How a copy ended. */
-export type CopyOutcome = 'copied' | 'selected' | 'failed';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 /** Two plain geometric icons (no icon set needed): two offset sheets, and a check mark. */
@@ -39,63 +36,6 @@ function icon(name: 'copy' | 'check', doc: Document): SVGSVGElement {
   path.setAttribute('d', ICON_PATHS[name]);
   svg.appendChild(path);
   return svg;
-}
-
-/** The legacy copy path: a hidden, editable 16px textarea (iOS selects nothing in a read-only one). */
-function copyByCommand(text: string, doc: Document): boolean {
-  const area = doc.createElement('textarea');
-  area.value = text;
-  area.setAttribute('aria-hidden', 'true');
-  Object.assign(area.style, { position: 'fixed', top: '0', left: '0', width: '1px', height: '1px', opacity: '0', fontSize: '16px' });
-  doc.body.appendChild(area);
-  try {
-    area.select();
-    area.setSelectionRange(0, text.length);
-    return typeof doc.execCommand === 'function' && doc.execCommand('copy');
-  } catch {
-    return false;
-  } finally {
-    area.remove();
-  }
-}
-
-function selectAll(target: HTMLElement | null | undefined): boolean {
-  if (!target) return false;
-  if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
-    target.focus();
-    target.select();
-    return true;
-  }
-  const sel = target.ownerDocument.defaultView?.getSelection();
-  if (!sel) return false;
-  const range = target.ownerDocument.createRange();
-  range.selectNodeContents(target);
-  sel.removeAllRanges();
-  sel.addRange(range);
-  return true;
-}
-
-/**
- * Copy `text`, starting inside the current user gesture: the async clipboard API where it exists
- * (secure contexts), else `execCommand('copy')`; when both fail, select `selectTarget` so the
- * device's own Copy finishes it.
- */
-export function copyText(
-  text: string,
-  selectTarget?: HTMLElement | (() => HTMLElement | null | undefined) | null,
-  doc: Document = document,
-): Promise<CopyOutcome> {
-  const byHand = (): CopyOutcome => {
-    if (copyByCommand(text, doc)) return 'copied';
-    const target = typeof selectTarget === 'function' ? selectTarget() : selectTarget;
-    return selectAll(target) ? 'selected' : 'failed';
-  };
-  const nav = doc.defaultView?.navigator;
-  if (nav?.clipboard?.writeText && doc.defaultView?.isSecureContext !== false) {
-    // Called synchronously, so the write starts inside the tap.
-    return nav.clipboard.writeText(text).then(() => 'copied' as const, byHand);
-  }
-  return Promise.resolve(byHand());
 }
 
 const statusRegions = new WeakMap<Document, HTMLElement>();
@@ -164,7 +104,7 @@ export function copyButton(text: string | (() => string | null | undefined), opt
       onOutcome?.('empty');
       return undefined;
     }
-    return copyText(String(value), field, doc).then((how) => {
+    return copyText(String(value), field, doc, button).then((how) => {
       set(how);
       if (how === 'copied') {
         announce(doc, copied);
