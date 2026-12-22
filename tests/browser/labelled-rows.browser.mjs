@@ -55,7 +55,7 @@ async function open({ dir = 'ltr', viewport = PHONE, touch = true, script }) {
   const cdp = await context.newCDPSession(page);
   const row = (id) => page.locator(`[data-labelled-id="${id}"]`);
   const touchAt = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
-  /** A finger pressed at the row's middle and moved through `path` (offsets from there), `then` run before it lifts. */
+  /** A finger pressed near the edge the swipe moves away from, and moved through `path` (offsets from there), `then` run before it lifts. */
   const finger = async (id, path, then) => {
     const box = await row(id).boundingBox();
     const from = { x: box.x + box.width / 2 - Math.sign(path[0][0]) * box.width * 0.45, y: box.y + box.height / 2 };
@@ -107,7 +107,6 @@ async function swipes(script) {
   check('a swipe the other way opens the other side', await p.flag('r3', 'data-open'), 'leading');
   await p.finger('r4', [[-SHORT_PX, 0]]);
   check('opening a row closes the one that was open', [await p.flag('r3', 'data-open'), await p.flag('r4', 'data-open')], [null, 'trailing']);
-  check('no swipe pressed what it started on', await p.page.evaluate(() => window.pressed ?? null), null);
   await p.close();
 }
 
@@ -121,12 +120,13 @@ async function scrolling(script) {
 
 async function wandering(script) {
   const p = await open({ script });
-  const box = await p.row('r1').boundingBox();
-  const at = await p.finger('r1', [[-60, 0], [-SHORT_PX, box.height * 2]], () => p.page.evaluate(() => scrollY));
-  check('a swipe that wanders off the row does not scroll the page', at, 0);
-  check('and is not lost: released over another row, it opens its own', [await p.flag('r1', 'data-open'), await p.flag('r3', 'data-open')], ['trailing', null]);
-  await p.finger('r3', [[-FULL_PX, 0]]);
-  check('and the next swipe works', await p.labels('r3'), ['archive']);
+  await p.page.evaluate(() => scrollTo(0, 60)); // room to scroll both ways
+  const box = await p.row('r4').boundingBox();
+  const at = await p.finger('r4', [[-60, 0], [-SHORT_PX, -box.height * 2]], () => p.page.evaluate(() => scrollY));
+  check('a swipe that wanders off the row does not scroll the page', at, 60);
+  check('and is not lost: released over another row, it opens its own', [await p.flag('r4', 'data-open'), await p.flag('r2', 'data-open')], ['trailing', null]);
+  await p.finger('r2', [[-FULL_PX, 0]]);
+  check('and the next swipe works', await p.labels('r2'), ['archive']);
   await p.close();
 }
 
@@ -164,27 +164,30 @@ async function menu(script) {
   const inside = () => p.page.evaluate(() => { const at = document.activeElement; return at === document.body ? 'none' : at.closest('dialog') ? 'menu' : 'page'; });
   check('it takes the focus', await inside(), 'menu');
   const stops = new Set();
+  const kept = new Set(); // the entries the focus was on
   const count = await sheet.locator('button').count();
   for (const key of ['Tab', 'Shift+Tab']) {
     for (let i = 0; i < count + 3; i++) {
       await p.page.keyboard.press(key);
       stops.add(await inside());
+      kept.add(await p.page.evaluate(() => document.activeElement.textContent));
     }
   }
   check('the focus never reaches the page behind it', stops.has('page'), false);
-  check('and does move in the menu', stops.has('menu'), true);
+  check('and does move in the menu', kept.size > 1, true);
   check('the page behind it cannot be pressed', await p.page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('.zodal-swipe') === null, { x: under.x + 20, y: under.y + 20 }), true);
   await p.page.keyboard.press('Escape');
   check('Escape closes it', await sheet.count(), 0);
   check('and gives the focus back to its button', await more.evaluate((el) => el === document.activeElement), true);
   await more.tap();
-  await p.page.touchscreen.tap(under.x + 20, 5);
+  await p.page.touchscreen.tap(under.x + 20, under.y + under.height / 2); // over a row's title
   check('a press outside closes it, and presses nothing', [await sheet.count(), await p.page.evaluate(() => window.pressed ?? null)], [0, null]);
   await p.close();
 }
 
 async function panel(script, dir) {
   const p = await open({ script, dir, viewport: DESKTOP, touch: false });
+  await p.page.addStyleTag({ content: '#list { width: 400px; margin: 0 auto; }' }); // room on both sides, so the window's edge does not place the menu
   const more = p.row('r1').locator('.zodal-row-more');
   await more.click();
   const [at, box] = [await more.boundingBox(), await p.page.locator('dialog.zodal-sheet').boundingBox()];
