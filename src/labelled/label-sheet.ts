@@ -101,14 +101,11 @@ export function openLabelSheet(options: LabelSheetOptions): LabelSheetHandle {
   const titleId = uniqueId('zodal-sheet-title');
   let closed = false;
   let closing: ReturnType<typeof setTimeout> | undefined;
-  /** Presses and keys in the menu so far, and what puts back the row whose close is pending. */
+  /** Presses and keys in the menu so far. */
   let used = 0;
-  let restore: (() => void) | undefined;
   const keepOpen = () => {
     used += 1;
     clearTimeout(closing);
-    restore?.();
-    restore = undefined;
   };
   // What a row that stays open says ("Copied"), for a screen reader: outside the buttons, whose insides are not announced.
   const status = el('div', { role: 'status', 'data-zodal-status': '' });
@@ -239,8 +236,6 @@ export function openLabelSheet(options: LabelSheetOptions): LabelSheetHandle {
       onClick: () => {
         if (!action.keepOpen) close();
         const pressedAt = used;
-        const said = Array.from(text.childNodes);
-        const unsay = () => text.replaceChildren(...said);
         options.onAction?.(action, {
           element: button,
           setText: (words) => {
@@ -250,13 +245,9 @@ export function openLabelSheet(options: LabelSheetOptions): LabelSheetHandle {
           },
           close,
           closeAfter: (ms) => {
+            // Used since the press (a slow clipboard): leave the menu open.
+            if (used !== pressedAt) return;
             clearTimeout(closing);
-            // Used since the press (a slow clipboard): leave the menu, and put the row back after the answer.
-            if (used !== pressedAt) {
-              setTimeout(unsay, ms);
-              return;
-            }
-            restore = unsay;
             closing = setTimeout(close, ms);
           },
         });

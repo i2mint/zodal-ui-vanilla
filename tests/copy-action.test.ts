@@ -66,7 +66,6 @@ describe('copyAction', () => {
     expect(left.element.isConnected).toBe(false);
     const used = await open();
     used.element.querySelector<HTMLButtonElement>('[data-new]')!.click();
-    expect(used.element.querySelector('[data-action="copy"] .zodal-sheet-text')!.textContent).toBe('Copy link');
     await vi.advanceTimersByTimeAsync(10 * COPIED_MS);
     expect(used.element.isConnected).toBe(true);
   });
@@ -88,7 +87,6 @@ describe('copyAction', () => {
     expect(row.textContent).toContain('Copied');
     await vi.advanceTimersByTimeAsync(10 * COPIED_MS);
     expect(sheet.element.isConnected).toBe(true);
-    expect(row.textContent).toContain('Copy link');
   });
 
   it('claims nothing when the textarea cannot take the focus', async () => {
