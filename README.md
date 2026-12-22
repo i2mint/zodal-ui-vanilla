@@ -244,7 +244,7 @@ form.append(render({ field: { value, onChange }, config, context: ctx }));
 
 The default look is `HISTORY_CSS` (zero-specificity `.zodal-history-*` rules, added once; an empty `<style data-zodal-history></style>` opts out).
 
-For your own fields: `attachFieldHistory({ history, config, label, field, onChange })` returns `{ element, state, open, close, destroy }` (or `null` without a store or config): put `element` beside the field. `createFieldHistoryState(history, scope, { max })` is the headless part (entries kept current, record/remove/pin/clear/restore, `onChange`). Record what was used with `recordUse(fields, values, { history })` and start over with `startNewItem(...)`, both from `@zodal/ui`. The types (`FieldHistoryStore`, `HistoryEntry`) are declared here structurally until a `@zodal/ui` that has them is on npm. Design: [field-input-history.md](https://github.com/i2mint/zodal/blob/main/docs/research/field-input-history.md).
+For your own fields: `attachFieldHistory({ history, config, label, field, onChange })` returns `{ element, state, open, close, destroy }` (or `null` without a store or config): put `element` beside the field. `createFieldHistoryState(history, scope, { max })` is the headless part (entries kept current, record/remove/pin/clear/restore, `onChange`). Record what was used with `recordUse(fields, values, { history })` and start over with `startNewItem(...)`, both from `@zodal/ui`. The types (`FieldHistoryStore`, `HistoryEntry`) are `@zodal/ui`'s, re-exported here. Design: [field-input-history.md](https://github.com/i2mint/zodal/blob/main/docs/research/field-input-history.md).
 
 The icon's path data is lucide's `rotate-ccw-clock` (ISC License, Copyright (c) Lucide Icons and Contributors); its notice is kept in `src/field-history.ts` and in the built bundle.
 
@@ -264,7 +264,7 @@ for (const f of fields) {
 
 A fieldset draws its children through the `registry` you pass in its props (so your overrides apply inside it), else through `renderField`, else through this package's default registry. A disabled fieldset disables every child, and a secret child that is typed and then emptied keeps the stored secret.
 
-The `OptionsFormField` type is declared here structurally (`src/options-form-types.ts`). Classes: `.zodal-fieldset`, `.zodal-code-note`.
+The `OptionsFormField` type is `@zodal/ui`'s, re-exported here. Classes: `.zodal-fieldset`, `.zodal-code-note`.
 
 ## Operation icons, overflow menu and theme tokens
 

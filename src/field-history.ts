@@ -15,19 +15,17 @@
  *   the list. The package's text and textarea renderers attach it when `context.history` and
  *   `config.history` are both set; an app attaches it to its own fields.
  *
- * The vanilla port of zodal-ui-shadcn's `field-history.ts`. `historyLine`, `relativeTime` and the
- * constants are local copies of `@zodal/ui`'s (the `@zodal/ui` on npm this package builds against
- * predates them). Design: i2mint/zodal `docs/research/field-input-history.md` §4 and §6.4.
+ * The vanilla port of zodal-ui-shadcn's `field-history.ts`. `historyLine`, `relativeTime`,
+ * `HISTORY_FILTER_THRESHOLD` and `HISTORY_UNDO_MS` are `@zodal/ui`'s, exported again. Design: i2mint/zodal `docs/research/field-input-history.md` §4 and §6.4.
  */
 
+import { HISTORY_FILTER_THRESHOLD, HISTORY_UNDO_MS, historyLine, relativeTime } from '@zodal/ui';
 import { el } from './dom.js';
 import { wirePress } from './press.js';
 import type { FieldHistoryStore, HistoryEntry, HistoryReason } from './history-types.js';
 
-/** Above this many entries the list shows a filter (APG recommends type-ahead above 7). */
-export const HISTORY_FILTER_THRESHOLD = 7;
-/** How long "History cleared. Undo" stays offered, in ms. */
-export const HISTORY_UNDO_MS = 10_000;
+export { HISTORY_FILTER_THRESHOLD, HISTORY_UNDO_MS, historyLine, relativeTime };
+
 /** The default smallest touch target under a coarse pointer, in CSS px (WCAG 2.5.5 enhanced). */
 export const HISTORY_TOUCH_TARGET_PX = 44;
 /** The query that marks a coarse (touch) pointer. */
@@ -38,30 +36,6 @@ const NARROW_QUERY = '(max-width: 640px)';
 const REOPEN_GUARD_MS = 400;
 /** A value longer than this (or with several lines) gets a full-value preview. */
 const PREVIEW_CHARS = 60;
-
-// ============================================================================
-// Display helpers
-// ============================================================================
-
-/** How a value reads in one row: its first non-empty line, and how many more lines it has. */
-export function historyLine(value: string): { first: string; extraLines: number } {
-  const lines = value.split(/\r\n|\r|\n/);
-  const first = lines.find((l) => l.trim() !== '') ?? '';
-  return { first: first.trim(), extraLines: lines.length - 1 };
-}
-
-/** A compact relative time: "just now", "5 min ago", "2 h ago", "3 d ago", else the date. */
-export function relativeTime(at: number, now: number = Date.now()): string {
-  const s = Math.max(0, Math.round((now - at) / 1000));
-  if (s < 45) return 'just now';
-  const min = Math.round(s / 60);
-  if (min < 60) return `${min} min ago`;
-  const hours = Math.round(min / 60);
-  if (hours < 24) return `${hours} h ago`;
-  const days = Math.round(hours / 24);
-  if (days < 30) return `${days} d ago`;
-  return new Date(at).toLocaleDateString();
-}
 
 function mediaQuery(query: string): MediaQueryList | null {
   return typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(query) : null;

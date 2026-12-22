@@ -3,7 +3,7 @@
  * Plain DOM elements with native event listeners.
  */
 
-import { PRIORITY } from '@zodal/ui';
+import { PRIORITY, optionRaw } from '@zodal/ui';
 import type { RendererEntry } from '@zodal/ui';
 import { el } from '../dom.js';
 import { fromDateInputValue, toDateInputValue } from './form-renderers.js';
@@ -20,17 +20,38 @@ function textFilter({ field, config }: FilterFieldProps): HTMLElement {
   });
 }
 
+/**
+ * Writes the option's own value back (a number for a numeric choice), and shows the option that
+ * holds the value. "All" is no filter: it writes `undefined`, also when an option's value is `''`.
+ * An active filter no option holds (several values, an expression, a stale value) shows blank,
+ * never as "All", so "All" can still be picked to clear it.
+ */
 function selectFilter({ field, config }: FilterFieldProps): HTMLElement {
+  const options = config.options ?? [];
   const select = el('select', {
     class: 'zodal-filter zodal-filter-select',
-    onChange: (e: Event) => field.onChange((e.target as HTMLSelectElement).value || undefined),
+    onChange: (e: Event) => {
+      const option = options[(e.target as HTMLSelectElement).selectedIndex - 1];
+      field.onChange(option && optionRaw(option));
+    },
   },
     el('option', { value: '' }, `All ${config.label}`),
-    ...(config.options ?? []).map(opt =>
+    ...options.map(opt =>
       el('option', { value: opt.value }, opt.label)
     ),
-  );
-  (select as HTMLSelectElement).value = String(field.value ?? '');
+  ) as HTMLSelectElement;
+  // A one-value list (a saved multi-select filter) shows as that value, an empty one as no filter.
+  const value: unknown = Array.isArray(field.value) && field.value.length <= 1 ? field.value[0] : field.value;
+  let held = options.findIndex(opt => optionRaw(opt) === value);
+  // A filter saved as the option's string ('1' for 1) still shows its option.
+  if (held < 0 && ['string', 'number', 'bigint', 'boolean'].includes(typeof value)) held = options.findIndex(opt => opt.value === String(value));
+  const none = value === undefined || value === null || value === '';
+  if (held < 0 && !none) {
+    // A blank option rather than no selection: with none, iOS may fire no `change` when "All" is picked.
+    select.append(el('option', { value: '', disabled: true, hidden: true }));
+    held = options.length;
+  }
+  select.selectedIndex = held + 1;
   return select;
 }
 
