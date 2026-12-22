@@ -40,13 +40,18 @@ function selectFilter({ field, config }: FilterFieldProps): HTMLElement {
       el('option', { value: opt.value }, opt.label)
     ),
   ) as HTMLSelectElement;
-  // A one-value list (a saved multi-select filter) shows as that value.
-  const value: unknown = Array.isArray(field.value) && field.value.length === 1 ? field.value[0] : field.value;
+  // A one-value list (a saved multi-select filter) shows as that value, an empty one as no filter.
+  const value: unknown = Array.isArray(field.value) && field.value.length <= 1 ? field.value[0] : field.value;
   let held = options.findIndex(opt => optionRaw(opt) === value);
   // A filter saved as the option's string ('1' for 1) still shows its option.
-  if (held < 0) held = options.findIndex(opt => opt.value === String(value));
+  if (held < 0 && ['string', 'number', 'bigint', 'boolean'].includes(typeof value)) held = options.findIndex(opt => opt.value === String(value));
   const none = value === undefined || value === null || value === '';
-  select.selectedIndex = held >= 0 ? held + 1 : none ? 0 : -1;
+  if (held < 0 && !none) {
+    // A blank option rather than no selection: with none, iOS may fire no `change` when "All" is picked.
+    select.append(el('option', { value: '', disabled: true, hidden: true }));
+    held = options.length;
+  }
+  select.selectedIndex = held + 1;
   return select;
 }
 

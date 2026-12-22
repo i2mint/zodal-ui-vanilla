@@ -294,9 +294,10 @@ describe('Filter Renderers', () => {
     let received: unknown = 'untouched';
     const el = selectFilter({ field: { value: from, onChange: (v) => { received = v; } }, config: mockFilterConfig({ filterType: 'select', options }) }) as HTMLSelectElement;
     const { value: shown, selectedIndex: index } = el;
+    const { textContent: label, disabled } = el.options[index]!;
     el.value = to;
     el.dispatchEvent(new Event('change'));
-    return { shown, index, received };
+    return { shown, index, label, disabled, received };
   };
 
   it('SelectFilter writes the value the schema accepts, and shows the option that holds it', () => {
@@ -314,10 +315,16 @@ describe('Filter Renderers', () => {
     'SelectFilter shows %s as blank, not as "All", so picking "All" clears it',
     (_, value) => {
       const options = [{ label: 'A', value: 'a' }, { label: 'B', value: 'b' }];
-      expect(pickFrom(options, value, '')).toMatchObject({ index: -1, received: undefined });
+      expect(pickFrom(options, value, '')).toMatchObject({ label: '', disabled: true, received: undefined });
       expect(pickFrom(options, undefined, 'a').index).toBe(0);
     },
   );
+
+  it('SelectFilter: no filter shows "All", also when an option spells null or a list', () => {
+    const options = [{ label: 'Null', value: 'null' }, { label: 'Undefined', value: 'undefined' }, { label: 'Pair', value: 'a,b' }, { label: 'Blank', value: '' }];
+    for (const none of [undefined, null, []]) expect(pickFrom(options, none, 'null')).toMatchObject({ index: 0, received: 'null' });
+    for (const other of [['a', 'b'], Object.create(null)]) expect(pickFrom(options, other, 'null')).toMatchObject({ label: '', received: 'null' });
+  });
 
   it('SelectFilter: "All" is no filter even when an option holds the empty string', () => {
     const el = selectFilter({ field: { value: 'a', onChange: (v) => received.push(v) }, config: mockFilterConfig({ filterType: 'select', options: [{ label: '(blank)', value: '' }, { label: 'A', value: 'a' }] }) }) as HTMLSelectElement;
