@@ -360,6 +360,7 @@ for (const entry of cellRenderers) {
 pnpm install
 pnpm build       # Build with tsup
 pnpm test        # Run tests
+pnpm test:browser # Labelled rows in a real Chromium (once: pnpm exec playwright-core install chromium-headless-shell)
 pnpm typecheck   # TypeScript check
 ```
 
