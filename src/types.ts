@@ -23,7 +23,7 @@ import type { FieldHistoryStore } from './history-types.js';
 
 /**
  * The render context a field renderer may receive: `@zodal/ui`'s `RendererContext`, with `mode`
- * optional and `history` typed by this package's structural `FieldHistoryStore`.
+ * optional and `history` typed as `FieldHistoryStore`.
  */
 export interface FieldRenderContext {
   mode?: string;

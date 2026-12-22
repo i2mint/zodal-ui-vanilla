@@ -290,22 +290,43 @@ describe('Filter Renderers', () => {
     expect(options.length).toBe(2);
   });
 
+  const pickFrom = (options: NonNullable<FilterFieldConfig['options']>, from: unknown, to: string) => {
+    let received: unknown = 'untouched';
+    const el = selectFilter({ field: { value: from, onChange: (v) => { received = v; } }, config: mockFilterConfig({ filterType: 'select', options }) }) as HTMLSelectElement;
+    const { value: shown, selectedIndex: index } = el;
+    el.value = to;
+    el.dispatchEvent(new Event('change'));
+    return { shown, index, received };
+  };
+
   it('SelectFilter writes the value the schema accepts, and shows the option that holds it', () => {
     const options = [{ label: 'Low', value: '1', raw: 1 }, { label: 'Zero', value: '0', raw: 0 }, { label: 'Big', value: '9', kind: 'bigint' as const }];
-    const pick = (from: unknown, to: string) => {
-      let received: unknown = 'untouched';
-      const el = selectFilter({ field: { value: from, onChange: (v) => { received = v; } }, config: mockFilterConfig({ filterType: 'select', options }) }) as HTMLSelectElement;
-      const shown = el.value;
-      el.value = to;
-      el.dispatchEvent(new Event('change'));
-      return { shown, received };
-    };
-    expect(pick(undefined, '1')).toEqual({ shown: '', received: 1 });
-    expect(pick(1, '0')).toEqual({ shown: '1', received: 0 });
-    expect(pick(0, '9')).toEqual({ shown: '0', received: 9n });
-    expect(pick(9n, '')).toEqual({ shown: '9', received: undefined });
+    const pick = (from: unknown, to: string) => pickFrom(options, from, to);
+    expect(pick(undefined, '1')).toMatchObject({ shown: '', received: 1 });
+    expect(pick(1, '0')).toMatchObject({ shown: '1', received: 0 });
+    expect(pick(0, '9')).toMatchObject({ shown: '0', received: 9n });
+    expect(pick(9n, '')).toMatchObject({ shown: '9', received: undefined });
     expect(pick([1], '1').shown).toBe('1');
-    expect(pick([1, 0], '1').shown).toBe('');
+    expect(pick('1', '0').shown).toBe('1'); // saved as a string by an older version
+  });
+
+  it.each([['several values', ['a', 'b']], ['an expression', { field: 'f', operator: 'eq', value: 'a' }], ['a stale value', 'zzz']])(
+    'SelectFilter shows %s as blank, not as "All", so picking "All" clears it',
+    (_, value) => {
+      const options = [{ label: 'A', value: 'a' }, { label: 'B', value: 'b' }];
+      expect(pickFrom(options, value, '')).toMatchObject({ index: -1, received: undefined });
+      expect(pickFrom(options, undefined, 'a').index).toBe(0);
+    },
+  );
+
+  it('SelectFilter: "All" is no filter even when an option holds the empty string', () => {
+    const el = selectFilter({ field: { value: 'a', onChange: (v) => received.push(v) }, config: mockFilterConfig({ filterType: 'select', options: [{ label: '(blank)', value: '' }, { label: 'A', value: 'a' }] }) }) as HTMLSelectElement;
+    const received: unknown[] = [];
+    for (const index of [0, 1]) {
+      el.selectedIndex = index;
+      el.dispatchEvent(new Event('change'));
+    }
+    expect(received).toEqual([undefined, '']);
   });
 
   it('RangeFilter creates two number inputs', () => {

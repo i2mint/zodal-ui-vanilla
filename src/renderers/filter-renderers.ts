@@ -3,7 +3,7 @@
  * Plain DOM elements with native event listeners.
  */
 
-import { PRIORITY, optionKey, selectedValue } from '@zodal/ui';
+import { PRIORITY, optionRaw } from '@zodal/ui';
 import type { RendererEntry } from '@zodal/ui';
 import { el } from '../dom.js';
 import { fromDateInputValue, toDateInputValue } from './form-renderers.js';
@@ -20,21 +20,33 @@ function textFilter({ field, config }: FilterFieldProps): HTMLElement {
   });
 }
 
-/** Writes the option's own value back (a number for a numeric choice), and shows the option that holds it. */
+/**
+ * Writes the option's own value back (a number for a numeric choice), and shows the option that
+ * holds the value. "All" is no filter: it writes `undefined`, also when an option's value is `''`.
+ * An active filter no option holds (several values, an expression, a stale value) shows blank,
+ * never as "All", so "All" can still be picked to clear it.
+ */
 function selectFilter({ field, config }: FilterFieldProps): HTMLElement {
-  const choices = { options: config.options, required: false };
+  const options = config.options ?? [];
   const select = el('select', {
     class: 'zodal-filter zodal-filter-select',
-    onChange: (e: Event) => field.onChange(selectedValue(choices, (e.target as HTMLSelectElement).value)),
+    onChange: (e: Event) => {
+      const option = options[(e.target as HTMLSelectElement).selectedIndex - 1];
+      field.onChange(option && optionRaw(option));
+    },
   },
     el('option', { value: '' }, `All ${config.label}`),
-    ...(config.options ?? []).map(opt =>
+    ...options.map(opt =>
       el('option', { value: opt.value }, opt.label)
     ),
-  );
+  ) as HTMLSelectElement;
   // A one-value list (a saved multi-select filter) shows as that value.
   const value: unknown = Array.isArray(field.value) && field.value.length === 1 ? field.value[0] : field.value;
-  (select as HTMLSelectElement).value = optionKey(choices, value);
+  let held = options.findIndex(opt => optionRaw(opt) === value);
+  // A filter saved as the option's string ('1' for 1) still shows its option.
+  if (held < 0) held = options.findIndex(opt => opt.value === String(value));
+  const none = value === undefined || value === null || value === '';
+  select.selectedIndex = held >= 0 ? held + 1 : none ? 0 : -1;
   return select;
 }
 
