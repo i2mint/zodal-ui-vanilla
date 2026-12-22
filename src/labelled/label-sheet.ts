@@ -212,7 +212,8 @@ export function openLabelSheet(options: LabelSheetOptions): LabelSheetHandle {
   }
 
   function actionItem(action: RowAction): HTMLElement {
-    const text = el('span', { class: 'zodal-sheet-text' }, action.name, action.hint ? el('span', { class: 'zodal-sheet-hint' }, action.hint) : null);
+    // A row that stays answers in place ("Copied"): say so to a screen reader too.
+    const text = el('span', { class: 'zodal-sheet-text', ...(action.keepOpen ? { 'aria-live': 'polite' } : {}) }, action.name, action.hint ? el('span', { class: 'zodal-sheet-hint' }, action.hint) : null);
     const handle: RowActionHandle = { setText: (said) => { text.textContent = said; }, close };
     return el('button', {
       type: 'button',

@@ -95,11 +95,14 @@ export type {
   LabelVia,
   UndoOffer,
   WrapRowOptions,
+  FilterOptions,
 } from './labelled/labelled-rows.js';
 export { createSwipeRow, closeOpenSwipeRow } from './labelled/swipe-row.js';
 export type { SwipeRowAction, SwipeRowHandle, SwipeRowOptions, SwipeVia } from './labelled/swipe-row.js';
 export { openLabelSheet } from './labelled/label-sheet.js';
 export type { LabelSheetHandle, LabelSheetOptions, RowAction, RowActionHandle } from './labelled/label-sheet.js';
+export { copyAction } from './labelled/copy-action.js';
+export type { CopyActionOptions } from './labelled/copy-action.js';
 export { LABELLED_CSS, SHEET_WIDE_PX, installLabelledStyles } from './labelled/styles.js';
 export { DEFAULT_LABELLED_MESSAGES } from './labelled/messages.js';
 export type { LabelledMessages } from './labelled/messages.js';

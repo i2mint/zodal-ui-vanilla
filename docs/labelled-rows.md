@@ -47,7 +47,7 @@ The swipe is a shortcut and never the only way (WCAG 2.5.1, 2.5.7): the menu rea
 | `save(id, labels, change)` | none | Store the labels. A rejected promise reverts and announces |
 | `offerUndo({ message, undo, changed })` | none | Show an undo toast (wire `undo-toast`). `undo` takes back that change, whatever came after. The undo key works without it |
 | `onChange(changed)` | none | After every change, to one item or to several: `{ changes: [{ id, change }], via, message, undo() }`. Redraw here |
-| `rowActions(id)`, `onRowAction(id, action, handle)` | none | The host's own menu actions (copy, open, delete for good). `keepOpen` leaves the menu open for an action that shows its result in its own row: `handle.setText('Copied')`, then `handle.close()`; `placement: 'end'` puts one last, alone after a divider (where a delete belongs) |
+| `rowActions(id)`, `onRowAction(id, action, handle)` | none | The host's own menu actions (copy, open, delete for good). `keepOpen` leaves the menu open for an action that shows its result in its own row: `handle.setText('Copied')`, then `handle.close()` (`copyAction` does both for a copy, below); `placement: 'end'` puts one last, alone after a divider (where a delete belongs) |
 | `icons(name)` | words and `…` | Return a node for an icon name (`archive`, `archive-restore`, `bookmark`, `bookmark-minus`, `ellipsis`, `plus`, `x`, `check`, and each label's `icon`) |
 | `messages` | English | Every sentence the component says |
 | `settings`, `mouse`, `quick`, `keys` | see types | The gesture's numbers, mouse swiping, how many specific labels sit beside the family button, the keys (`null` turns one off) |
@@ -58,6 +58,17 @@ The swipe is a shortcut and never the only way (WCAG 2.5.1, 2.5.7): the menu rea
 A chip, a toast and a status line use the same words for a label (`labelStatusText`): "Archived", "Archived · Done", "Copied".
 
 It returns `labelsOf`, `setLabels` (silent: fresh data arrived), `apply`, `remove`, `toggle`, `undo`, `view`/`setView`/`isVisible`, `counts`, `views`, `inUse`, `wrapRow`, `moreButton`, `openMenu`, `chips`, `filter`, `bindKeys`, `closeAll` and `controller` (the headless half).
+
+**A "Copy" action.** `copyAction({ text, done, failed, ms })` copies (the clipboard API, else the old command), says `done` in the pressed row and closes the menu after `ms`; when nothing can copy it says `failed` and leaves the menu open. Declare the action with `keepOpen: true`:
+
+```ts
+createLabelledRows({
+  rowActions: (id) => [{ id: 'copy', name: 'Copy link', keepOpen: true }],
+  onRowAction: (id, action, handle) => copyAction({ text: urlOf(id) })(handle),
+});
+```
+
+**A view the host holds.** An app that keeps the view in its address bar or store passes it in, and hears the choice: `rows.controller.inView(id, view)` and `rows.filter(ids, { view, onSelect: (next) => navigate(next) })`. Without them the rows keep the view themselves (`view()`, `setView()`).
 
 **One item or several.** `apply`, `remove` and `toggle` take an id or a list of ids: `rows.apply(selectedIds, 'archive', { message: '3 archived' })` is one change with one message, one `onChange` and one undo. Selecting the items is the host's.
 

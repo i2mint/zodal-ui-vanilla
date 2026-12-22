@@ -169,8 +169,9 @@ async function menu(script) {
   for (const key of ['Tab', 'Shift+Tab']) {
     for (let i = 0; i < count + 3; i++) {
       await p.page.keyboard.press(key);
-      stops.add(await inside());
-      kept.add(await p.page.evaluate(() => document.activeElement.textContent));
+      const at = await inside();
+      stops.add(at);
+      if (at === 'menu') kept.add(await p.page.evaluate(() => document.activeElement.textContent));
     }
   }
   check('the focus never reaches the page behind it', stops.has('page'), false);
