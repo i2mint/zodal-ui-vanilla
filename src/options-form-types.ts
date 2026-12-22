@@ -1,23 +1,12 @@
 /**
- * The shape of `@zodal/ui`'s `OptionsFormField` (from `toOptionsFormConfig`), declared here
- * structurally because the `@zodal/ui` on npm this package builds against predates it; any
- * object of this shape works.
+ * Resolving the renderer of an options-form field (`@zodal/ui`'s `toOptionsFormConfig`: a
+ * provider's or a component's settings, not a record).
  */
 
 import type { ResolvedFieldAffordance } from '@zodal/core';
-import type { FormFieldConfig } from '@zodal/ui';
+import type { OptionsFormField } from '@zodal/ui';
 
-/** One field of an options form (a provider's or a component's settings, not a record). */
-export interface OptionsFormField extends FormFieldConfig {
-  /** Where the value sits in the options object (`name` is `path.join('.')`). */
-  path: string[];
-  /** A `'fieldset'`'s own fields. */
-  fields?: OptionsFormField[];
-  /** A secret: a `'password'` input that never shows a stored value. */
-  secret?: boolean;
-  /** Not editable as data (a function, a client, a structured secret): a `'code'` note. */
-  suppliedInCode?: boolean;
-}
+export type { OptionsFormField };
 
 /**
  * The field affordance to resolve an options-form field's renderer with:

@@ -290,6 +290,24 @@ describe('Filter Renderers', () => {
     expect(options.length).toBe(2);
   });
 
+  it('SelectFilter writes the value the schema accepts, and shows the option that holds it', () => {
+    const options = [{ label: 'Low', value: '1', raw: 1 }, { label: 'Zero', value: '0', raw: 0 }, { label: 'Big', value: '9', kind: 'bigint' as const }];
+    const pick = (from: unknown, to: string) => {
+      let received: unknown = 'untouched';
+      const el = selectFilter({ field: { value: from, onChange: (v) => { received = v; } }, config: mockFilterConfig({ filterType: 'select', options }) }) as HTMLSelectElement;
+      const shown = el.value;
+      el.value = to;
+      el.dispatchEvent(new Event('change'));
+      return { shown, received };
+    };
+    expect(pick(undefined, '1')).toEqual({ shown: '', received: 1 });
+    expect(pick(1, '0')).toEqual({ shown: '1', received: 0 });
+    expect(pick(0, '9')).toEqual({ shown: '0', received: 9n });
+    expect(pick(9n, '')).toEqual({ shown: '9', received: undefined });
+    expect(pick([1], '1').shown).toBe('1');
+    expect(pick([1, 0], '1').shown).toBe('');
+  });
+
   it('RangeFilter creates two number inputs', () => {
     const el = rangeFilter({
       field: { value: [10, 100], onChange: () => {} },

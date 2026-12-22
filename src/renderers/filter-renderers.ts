@@ -3,7 +3,7 @@
  * Plain DOM elements with native event listeners.
  */
 
-import { PRIORITY } from '@zodal/ui';
+import { PRIORITY, optionKey, selectedValue } from '@zodal/ui';
 import type { RendererEntry } from '@zodal/ui';
 import { el } from '../dom.js';
 import { fromDateInputValue, toDateInputValue } from './form-renderers.js';
@@ -20,17 +20,21 @@ function textFilter({ field, config }: FilterFieldProps): HTMLElement {
   });
 }
 
+/** Writes the option's own value back (a number for a numeric choice), and shows the option that holds it. */
 function selectFilter({ field, config }: FilterFieldProps): HTMLElement {
+  const choices = { options: config.options, required: false };
   const select = el('select', {
     class: 'zodal-filter zodal-filter-select',
-    onChange: (e: Event) => field.onChange((e.target as HTMLSelectElement).value || undefined),
+    onChange: (e: Event) => field.onChange(selectedValue(choices, (e.target as HTMLSelectElement).value)),
   },
     el('option', { value: '' }, `All ${config.label}`),
     ...(config.options ?? []).map(opt =>
       el('option', { value: opt.value }, opt.label)
     ),
   );
-  (select as HTMLSelectElement).value = String(field.value ?? '');
+  // A one-value list (a saved multi-select filter) shows as that value.
+  const value: unknown = Array.isArray(field.value) && field.value.length === 1 ? field.value[0] : field.value;
+  (select as HTMLSelectElement).value = optionKey(choices, value);
   return select;
 }
 
