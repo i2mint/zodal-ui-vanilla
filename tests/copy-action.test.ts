@@ -66,8 +66,29 @@ describe('copyAction', () => {
     expect(left.element.isConnected).toBe(false);
     const used = await open();
     used.element.querySelector<HTMLButtonElement>('[data-new]')!.click();
+    expect(used.element.querySelector('[data-action="copy"] .zodal-sheet-text')!.textContent).toBe('Copy link');
     await vi.advanceTimersByTimeAsync(10 * COPIED_MS);
     expect(used.element.isConnected).toBe(true);
+  });
+
+  it('leaves a menu used while the clipboard was still writing', async () => {
+    vi.useFakeTimers();
+    let written = () => {};
+    clipboard(() => new Promise<void>((resolve) => (written = resolve)));
+    const rows = createLabelledRows({
+      rowActions: () => [{ id: 'copy', name: 'Copy link', keepOpen: true }],
+      onRowAction: (_id, _action, row) => void copyAction({ text: 'x' })(row),
+    });
+    const sheet = rows.openMenu('a', { title: 'A' });
+    const row = sheet.element.querySelector<HTMLButtonElement>('[data-action="copy"]')!;
+    row.click();
+    sheet.element.querySelector<HTMLButtonElement>('[data-new]')!.click();
+    written();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(row.textContent).toContain('Copied');
+    await vi.advanceTimersByTimeAsync(10 * COPIED_MS);
+    expect(sheet.element.isConnected).toBe(true);
+    expect(row.textContent).toContain('Copy link');
   });
 
   it('claims nothing when the textarea cannot take the focus', async () => {

@@ -213,6 +213,8 @@ async function copying(script) {
       const page = await context.newPage();
       await page.goto(`http://insecure.test:${server.address().port}/`);
       await page.addScriptTag({ content: script });
+      // An open dialog nobody sees must not take the copy.
+      await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<div style="display:none"><dialog open>x</dialog></div>'));
       await page.click('#pasted');
       await page.keyboard.press('ControlOrMeta+A');
       await page.keyboard.press('ControlOrMeta+C'); // the clipboard holds OLD

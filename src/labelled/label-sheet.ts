@@ -101,7 +101,15 @@ export function openLabelSheet(options: LabelSheetOptions): LabelSheetHandle {
   const titleId = uniqueId('zodal-sheet-title');
   let closed = false;
   let closing: ReturnType<typeof setTimeout> | undefined;
-  const keepOpen = () => clearTimeout(closing);
+  /** Presses and keys in the menu so far, and what puts back the row whose close is pending. */
+  let used = 0;
+  let restore: (() => void) | undefined;
+  const keepOpen = () => {
+    used += 1;
+    clearTimeout(closing);
+    restore?.();
+    restore = undefined;
+  };
   // What a row that stays open says ("Copied"), for a screen reader: outside the buttons, whose insides are not announced.
   const status = el('div', { role: 'status', 'data-zodal-status': '' });
   Object.assign(status.style, { position: 'absolute', width: '1px', height: '1px', margin: '-1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' });
@@ -230,15 +238,25 @@ export function openLabelSheet(options: LabelSheetOptions): LabelSheetHandle {
       'data-variant': action.variant,
       onClick: () => {
         if (!action.keepOpen) close();
+        const pressedAt = used;
+        const said = Array.from(text.childNodes);
+        const unsay = () => text.replaceChildren(...said);
         options.onAction?.(action, {
           element: button,
-          setText: (said) => {
-            text.textContent = said;
-            status.textContent = said;
+          setText: (words) => {
+            text.textContent = words;
+            status.textContent = '';
+            status.textContent = words;
           },
           close,
           closeAfter: (ms) => {
-            keepOpen();
+            clearTimeout(closing);
+            // Used since the press (a slow clipboard): leave the menu, and put the row back after the answer.
+            if (used !== pressedAt) {
+              setTimeout(unsay, ms);
+              return;
+            }
+            restore = unsay;
             closing = setTimeout(close, ms);
           },
         });

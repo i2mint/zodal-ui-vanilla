@@ -9,10 +9,21 @@ export const COPIED_MS = 1600;
 /** How a copy ended. */
 export type CopyOutcome = 'copied' | 'selected' | 'failed';
 
-/** The dialog the textarea must sit in: the one pressed in, else the one with the focus, else one open (a modal makes the rest of the page inert). */
-function copyHost(doc: Document, near: Element | null | undefined): Element {
+/**
+ * Where the textarea goes (a modal dialog makes the rest of the page inert): beside the element
+ * pressed, else in the dialog with the focus or an open one, else in the body.
+ */
+function copyHost(doc: Document, near: Element | null | undefined): Node {
+  if (near?.isConnected && near.parentNode) return near.parentNode;
   const open = doc.querySelectorAll('dialog[open]');
-  return near?.closest('dialog[open]') ?? doc.activeElement?.closest('dialog[open]') ?? open[open.length - 1] ?? doc.body;
+  return doc.activeElement?.closest('dialog[open]') ?? open[open.length - 1] ?? doc.body;
+}
+
+/** The element with the focus, followed into shadow roots. */
+function focusedIn(doc: Document): HTMLElement | null {
+  let at = doc.activeElement;
+  while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
+  return at as HTMLElement | null;
 }
 
 /**
@@ -20,7 +31,7 @@ function copyHost(doc: Document, near: Element | null | undefined): Element {
  * `false` when the textarea could not take the focus: the command then reports success and copies nothing.
  */
 function copyByCommand(text: string, doc: Document, near?: Element | null): boolean {
-  const before = doc.activeElement as HTMLElement | null;
+  const before = focusedIn(doc);
   const area = doc.createElement('textarea');
   area.value = text;
   area.setAttribute('aria-hidden', 'true');
