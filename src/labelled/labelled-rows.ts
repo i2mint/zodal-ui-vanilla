@@ -109,13 +109,13 @@ export interface WrapRowOptions {
   more?: boolean;
 }
 
-/** A view held by the host (its address bar, its store) in place of the rows' own. */
-export interface FilterOptions {
-  /** The view showing. Default: `view()`. */
-  view?: string;
-  /** What a press on a view's chip does. Default: `setView()`; with `view` given, `onViewChange` hears every press. */
-  onSelect?: (viewId: string) => void;
-}
+/**
+ * A view held by the host (its address bar, its store) in place of the rows' own: `view` is the one
+ * showing, and `onSelect` hears a press on a chip. A press leaves `view()` alone.
+ */
+export type FilterOptions =
+  | { view?: undefined; onSelect?: (viewId: string) => void }
+  | { view: string; onSelect: (viewId: string) => void };
 
 export interface LabelledRows {
   scheme: LabelScheme;
@@ -323,11 +323,7 @@ export function createLabelledRows(options: LabelledRowsOptions = {}): LabelledR
     filter(ids, filtering = {}) {
       if (typeof document !== 'undefined') installLabelledStyles(document);
       const current = filtering.view ?? view;
-      // A host's own view can differ from ours, so a press must reach it even when ours does not change.
-      const select = filtering.onSelect ?? (filtering.view === undefined ? api.setView : (viewId: string) => {
-        view = viewId;
-        options.onViewChange?.(viewId);
-      });
+      const select = filtering.onSelect ?? api.setView;
       const counts = api.counts(ids);
       const shown = api.views(ids).filter((v) => v.kind === 'main' || v.kind === 'all' || v.id === current || (counts[v.id] ?? 0) > 0);
       return el('div', { class: 'zodal-label-filter', role: 'group', 'aria-label': messages.show },

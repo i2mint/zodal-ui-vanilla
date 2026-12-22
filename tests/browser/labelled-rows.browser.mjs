@@ -9,6 +9,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createServer } from 'node:http';
 import { build } from 'tsup';
 import { chromium } from 'playwright-core';
 
@@ -198,6 +199,48 @@ async function panel(script, dir) {
   await p.close();
 }
 
+/**
+ * The old copy command, on a page with no async clipboard (not a secure context), from the row menu,
+ * read back by pasting: jsdom has no clipboard and no inertness behind a modal.
+ */
+async function copying(script) {
+  const server = createServer((_request, response) => response.writeHead(200, { 'content-type': 'text/html' }).end('<!doctype html><button id="open">Open</button><textarea id="pasted">OLD</textarea>'));
+  await new Promise((listening) => server.listen(0, '127.0.0.1', listening));
+  const remote = await chromium.launch({ args: ['--host-resolver-rules=MAP insecure.test 127.0.0.1'] });
+  try {
+    for (const press of ['with the focus', 'without the focus, as in Safari']) {
+      const context = await remote.newContext();
+      const page = await context.newPage();
+      await page.goto(`http://insecure.test:${server.address().port}/`);
+      await page.addScriptTag({ content: script });
+      await page.click('#pasted');
+      await page.keyboard.press('ControlOrMeta+A');
+      await page.keyboard.press('ControlOrMeta+C'); // the clipboard holds OLD
+      await page.evaluate((focused) => {
+        document.querySelector('#open').onclick = () => {
+          const rows = ZodalLabelledRows.createLabelledRows({
+            rowActions: () => [{ id: 'copy', name: 'Copy', keepOpen: true }],
+            onRowAction: (_id, _action, handle) => void ZodalLabelledRows.copyAction({ text: 'NEW' })(handle),
+          });
+          window.sheet = rows.openMenu('a', { title: 'A' });
+          if (!focused) sheet.element.addEventListener('mousedown', (event) => { event.preventDefault(); document.activeElement.blur(); });
+        };
+      }, press === 'with the focus');
+      await page.click('#open');
+      await page.click('[data-action="copy"]');
+      check(`copy ${press}: the row says so`, await page.locator('[data-action="copy"] .zodal-sheet-text').textContent(), 'Copied');
+      await page.evaluate(() => sheet.close());
+      await page.fill('#pasted', '');
+      await page.keyboard.press('ControlOrMeta+V');
+      check(`copy ${press}: and the text is on the clipboard`, await page.inputValue('#pasted'), 'NEW');
+      await context.close();
+    }
+  } finally {
+    await remote.close();
+    server.close();
+  }
+}
+
 async function rightToLeft(script) {
   const p = await open({ script, dir: 'rtl' });
   await p.finger('r0', [[SHORT_PX, 0]]);
@@ -215,6 +258,7 @@ try {
   const script = readFileSync(join(out, 'page.global.js'), 'utf8');
   browser = await chromium.launch();
   await Promise.all([swipes(script), scrolling(script), wandering(script), mouse(script), menu(script), panel(script, 'ltr'), panel(script, 'rtl'), rightToLeft(script)]);
+  await copying(script); // alone: it uses the machine's one clipboard
 } finally {
   await browser?.close();
   rmSync(out, { recursive: true, force: true }); // the folder this script made

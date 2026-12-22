@@ -104,7 +104,7 @@ export function copyButton(text: string | (() => string | null | undefined), opt
       onOutcome?.('empty');
       return undefined;
     }
-    return copyText(String(value), field, doc).then((how) => {
+    return copyText(String(value), field, doc, button).then((how) => {
       set(how);
       if (how === 'copied') {
         announce(doc, copied);

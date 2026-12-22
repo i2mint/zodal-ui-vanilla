@@ -59,12 +59,12 @@ A chip, a toast and a status line use the same words for a label (`labelStatusTe
 
 It returns `labelsOf`, `setLabels` (silent: fresh data arrived), `apply`, `remove`, `toggle`, `undo`, `view`/`setView`/`isVisible`, `counts`, `views`, `inUse`, `wrapRow`, `moreButton`, `openMenu`, `chips`, `filter`, `bindKeys`, `closeAll` and `controller` (the headless half).
 
-**A "Copy" action.** `copyAction({ text, done, failed, ms })` copies (the clipboard API, else the old command), says `done` in the pressed row and closes the menu after `ms`; when nothing can copy it says `failed` and leaves the menu open. Declare the action with `keepOpen: true`:
+**A "Copy" action.** `copyAction({ text, done, failed, ms })` copies (the clipboard API, else the old command), says `done` in the pressed row and closes the menu after `ms` (unless the person does something else in it meanwhile); when nothing can copy it says `failed` and leaves the menu open. Declare the action with `keepOpen: true`:
 
 ```ts
 createLabelledRows({
   rowActions: (id) => [{ id: 'copy', name: 'Copy link', keepOpen: true }],
-  onRowAction: (id, action, handle) => copyAction({ text: urlOf(id) })(handle),
+  onRowAction: (id, action, handle) => { if (action.id === 'copy') copyAction({ text: urlOf(id) })(handle); },
 });
 ```
 

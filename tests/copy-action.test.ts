@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { COPIED_MS, FEEDBACK_MS, copyAction, createLabelledRows, type RowActionHandle } from '../src/index.js';
 
-const handle = (): RowActionHandle => ({ setText: vi.fn(), close: vi.fn() });
+const handle = (): RowActionHandle => ({ setText: vi.fn(), close: vi.fn(), closeAfter: vi.fn(), element: document.body });
 const clipboard = (writeText: (text: string) => Promise<void>) =>
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
 
@@ -28,9 +28,7 @@ describe('copyAction', () => {
     expect(writeText).toHaveBeenCalledWith('https://example.org');
     expect(await done).toBe('copied');
     expect(row.setText).toHaveBeenCalledWith('Link copied');
-    expect(row.close).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(COPIED_MS);
-    expect(row.close).toHaveBeenCalledTimes(1);
+    expect(row.closeAfter).toHaveBeenCalledWith(COPIED_MS);
   });
 
   it('says it could not and leaves the menu open', async () => {
@@ -39,29 +37,45 @@ describe('copyAction', () => {
     const row = handle();
     expect(await copyAction({ text: 'x' })(row)).toBe('failed');
     expect(row.setText).toHaveBeenCalledWith('Could not copy');
-    vi.advanceTimersByTime(10 * COPIED_MS);
-    expect(row.close).not.toHaveBeenCalled();
+    expect(row.closeAfter).not.toHaveBeenCalled();
   });
 
-  it('falls back to the copy command inside the open menu, where the page is not inert', async () => {
-    let host: Element | null = null;
-    document.execCommand = vi.fn(() => {
-      host = document.querySelector('textarea')!.parentElement;
-      return true;
-    });
-    const rows = createLabelledRows({
-      rowActions: () => [{ id: 'copy', name: 'Copy link', keepOpen: true }],
-      onRowAction: (_id, _action, row) => void copyAction({ text: 'x' })(row),
-    });
-    const sheet = rows.openMenu('a', { title: 'A' });
-    const button = sheet.element.querySelector<HTMLButtonElement>('[data-action="copy"]')!;
-    button.focus();
-    button.click();
-    expect(host).toBe(sheet.element);
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(button.querySelector('.zodal-sheet-text')!.textContent).toBe('Copied');
-    expect(button.querySelector('[aria-live="polite"]')).not.toBeNull();
+  it('does not write an empty text over the clipboard', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    clipboard(writeText);
+    expect(await copyAction({ text: () => '' })(handle())).toBe('failed');
+    expect(writeText).not.toHaveBeenCalled();
+  });
+
+  it('closes the menu after the answer, but not one the person has moved on in', async () => {
+    vi.useFakeTimers();
+    clipboard(() => Promise.resolve());
+    const open = async () => {
+      const rows = createLabelledRows({
+        rowActions: () => [{ id: 'copy', name: 'Copy link', keepOpen: true }],
+        onRowAction: (_id, _action, row) => void copyAction({ text: 'x' })(row),
+      });
+      const sheet = rows.openMenu('a', { title: 'A' });
+      sheet.element.querySelector<HTMLButtonElement>('[data-action="copy"]')!.click();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(sheet.element.querySelector('[role="status"]')!.textContent).toBe('Copied');
+      return sheet;
+    };
+    const left = await open();
+    await vi.advanceTimersByTimeAsync(COPIED_MS);
+    expect(left.element.isConnected).toBe(false);
+    const used = await open();
+    used.element.querySelector<HTMLButtonElement>('[data-new]')!.click();
+    await vi.advanceTimersByTimeAsync(10 * COPIED_MS);
+    expect(used.element.isConnected).toBe(true);
+  });
+
+  it('claims nothing when the textarea cannot take the focus', async () => {
+    document.execCommand = vi.fn(() => true);
+    const focus = vi.spyOn(HTMLTextAreaElement.prototype, 'focus').mockImplementation(() => {});
+    expect(await copyAction({ text: 'x' })(handle())).toBe('failed');
+    expect(document.execCommand).not.toHaveBeenCalled();
+    focus.mockRestore();
   });
 });
 
@@ -78,14 +92,8 @@ describe('a view the host holds', () => {
     chip(bar, 'main').click();
     expect(onSelect).toHaveBeenCalledWith('main');
     expect(rows.view()).toBe('main');
-    expect(rows.isVisible('a')).toBe(false);
-  });
-
-  it('tells onViewChange of a press that does not move its own view', () => {
-    const onViewChange = vi.fn();
-    const rows = createLabelledRows({ labels: { a: ['archive'] }, onViewChange });
-    chip(rows.filter(ids, { view: 'archive' }), 'main').click();
-    expect(onViewChange).toHaveBeenCalledWith('main');
+    chip(bar, 'archive').click();
+    expect(rows.view()).toBe('main');
   });
 
   it('keeps its own view when given none', () => {

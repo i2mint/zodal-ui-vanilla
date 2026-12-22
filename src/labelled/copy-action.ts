@@ -19,17 +19,17 @@ export interface CopyActionOptions {
 /**
  * Answer a row's "Copy" action: `onRowAction: (id, action, handle) => copyAction({ text })(handle)`.
  * Declare the action with `keepOpen: true`, and call this synchronously in the press (a clipboard
- * write that waited on anything is refused). Resolves to how the copy ended.
+ * write that waited on anything is refused). Resolves to how the copy ended. Empty text copies
+ * nothing and is a failure.
  */
 export function copyAction({ text, done = 'Copied', failed = 'Could not copy', ms = COPIED_MS }: CopyActionOptions) {
-  return (handle: RowActionHandle): Promise<CopyOutcome> =>
-    copyText(typeof text === 'function' ? text() : text).then((outcome) => {
-      if (outcome === 'copied') {
-        handle.setText(done);
-        setTimeout(() => handle.close(), ms);
-      } else {
-        handle.setText(failed);
-      }
+  return (handle: RowActionHandle): Promise<CopyOutcome> => {
+    const value = typeof text === 'function' ? text() : text;
+    const copying = value ? copyText(value, null, handle.element.ownerDocument, handle.element) : Promise.resolve('failed' as const);
+    return copying.then((outcome) => {
+      handle.setText(outcome === 'copied' ? done : failed);
+      if (outcome === 'copied') handle.closeAfter(ms);
       return outcome;
     });
+  };
 }

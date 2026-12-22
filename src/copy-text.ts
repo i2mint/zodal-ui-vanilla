@@ -9,15 +9,26 @@ export const COPIED_MS = 1600;
 /** How a copy ended. */
 export type CopyOutcome = 'copied' | 'selected' | 'failed';
 
-/** The legacy copy path: a hidden, editable 16px textarea (iOS selects nothing in a read-only one). */
-function copyByCommand(text: string, doc: Document): boolean {
+/** The dialog the textarea must sit in: the one pressed in, else the one with the focus, else one open (a modal makes the rest of the page inert). */
+function copyHost(doc: Document, near: Element | null | undefined): Element {
+  const open = doc.querySelectorAll('dialog[open]');
+  return near?.closest('dialog[open]') ?? doc.activeElement?.closest('dialog[open]') ?? open[open.length - 1] ?? doc.body;
+}
+
+/**
+ * The legacy copy path: a hidden, editable 16px textarea (iOS selects nothing in a read-only one).
+ * `false` when the textarea could not take the focus: the command then reports success and copies nothing.
+ */
+function copyByCommand(text: string, doc: Document, near?: Element | null): boolean {
+  const before = doc.activeElement as HTMLElement | null;
   const area = doc.createElement('textarea');
   area.value = text;
   area.setAttribute('aria-hidden', 'true');
   Object.assign(area.style, { position: 'fixed', top: '0', left: '0', width: '1px', height: '1px', opacity: '0', fontSize: '16px' });
-  // Inside the open modal dialog, when the press came from one: the rest of the page is inert then.
-  (doc.activeElement?.closest('dialog[open]') ?? doc.body).appendChild(area);
+  copyHost(doc, near).appendChild(area);
   try {
+    area.focus({ preventScroll: true });
+    if ((area.getRootNode() as Document | ShadowRoot).activeElement !== area) return false;
     area.select();
     area.setSelectionRange(0, text.length);
     return typeof doc.execCommand === 'function' && doc.execCommand('copy');
@@ -25,6 +36,7 @@ function copyByCommand(text: string, doc: Document): boolean {
     return false;
   } finally {
     area.remove();
+    before?.focus?.({ preventScroll: true });
   }
 }
 
@@ -47,15 +59,17 @@ function selectAll(target: HTMLElement | null | undefined): boolean {
 /**
  * Copy `text`, starting inside the current user gesture: the async clipboard API where it exists
  * (secure contexts), else `execCommand('copy')`; when both fail, select `selectTarget` so the
- * device's own Copy finishes it.
+ * device's own Copy finishes it. `near` is the element pressed, when it may not have the focus
+ * (Safari): in a dialog, the fallback has to happen inside it.
  */
 export function copyText(
   text: string,
   selectTarget?: HTMLElement | (() => HTMLElement | null | undefined) | null,
   doc: Document = document,
+  near?: Element | null,
 ): Promise<CopyOutcome> {
   const byHand = (): CopyOutcome => {
-    if (copyByCommand(text, doc)) return 'copied';
+    if (copyByCommand(text, doc, near)) return 'copied';
     const target = typeof selectTarget === 'function' ? selectTarget() : selectTarget;
     return selectAll(target) ? 'selected' : 'failed';
   };
