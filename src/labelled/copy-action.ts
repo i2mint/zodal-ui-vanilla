@@ -28,7 +28,10 @@ export function copyAction({ text, done = 'Copied', failed = 'Could not copy', m
     const copying = value ? copyText(value, null, handle.element.ownerDocument, handle.element) : Promise.resolve('failed' as const);
     return copying.then((outcome) => {
       handle.setText(outcome === 'copied' ? done : failed);
-      if (outcome === 'copied') handle.closeAfter(ms);
+      if (outcome === 'copied') {
+        handle.restoreOnUse?.();
+        handle.closeAfter(ms);
+      }
       return outcome;
     });
   };
