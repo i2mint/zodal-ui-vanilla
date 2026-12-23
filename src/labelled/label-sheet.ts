@@ -52,6 +52,11 @@ export interface RowActionHandle {
   close(): void;
   /** Close the menu after `ms`, unless the person does something else in it meanwhile. */
   closeAfter(ms: number): void;
+  /**
+   * Say that the words last set are a passing answer ("Copied"): the row gets its own back once the
+   * menu is used again. Without it they stay ("Pinned").
+   */
+  restoreOnUse?(): void;
   /** The row pressed. */
   element: HTMLElement;
 }
@@ -107,7 +112,7 @@ export function openLabelSheet(options: LabelSheetOptions): LabelSheetHandle {
     used += 1;
     clearTimeout(closing);
   };
-  /** Rows showing an answer ("Copied") that was to close the menu: what puts each one's words back. */
+  /** Rows showing a passing answer ("Copied"): what puts each one's words back. */
   const answered = new Set<() => void>();
   // On a click or a key, never on `pointerdown`: a row that changes height under the finger moves
   // the ones below, and another item is run.
@@ -254,8 +259,8 @@ export function openLabelSheet(options: LabelSheetOptions): LabelSheetHandle {
             status.textContent = said;
           },
           close,
+          restoreOnUse: () => void answered.add(restore),
           closeAfter: (ms) => {
-            answered.add(restore);
             // Used since the press (a slow clipboard): leave the menu open.
             if (used !== pressedAt) return;
             clearTimeout(closing);

@@ -125,6 +125,23 @@ describe('a row whose close was taken back', () => {
     }
   });
 
+  it('leaves another action’s own words, also when it closes after them', async () => {
+    vi.useFakeTimers();
+    const rows = createLabelledRows({
+      rowActions: () => [{ id: 'pin', name: 'Pin', keepOpen: true }],
+      onRowAction: (_id, _action, row) => {
+        row.setText('Pinned');
+        row.closeAfter(1000);
+      },
+    });
+    const sheet = rows.openMenu('a', { title: 'A' });
+    const row = sheet.element.querySelector<HTMLButtonElement>('[data-action="pin"]')!;
+    row.click();
+    sheet.element.querySelector('h2')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(row.textContent).toBe('Pinned');
+    sheet.close();
+  });
+
   it('says it again when pressed again', async () => {
     const { row } = await answered();
     row.click();
