@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** The row menu's copy action, and a view the host holds (#34). */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { COPIED_MS, FEEDBACK_MS, copyAction, createLabelledRows, type RowActionHandle } from '../src/index.js';
+import { COPIED_MS, FEEDBACK_MS, copyAction, copyText, createLabelledRows, type RowActionHandle } from '../src/index.js';
 
 const handle = (): RowActionHandle => ({ setText: vi.fn(), close: vi.fn(), closeAfter: vi.fn(), element: document.body });
 const clipboard = (writeText: (text: string) => Promise<void>) =>
@@ -95,6 +95,78 @@ describe('copyAction', () => {
     expect(await copyAction({ text: 'x' })(handle())).toBe('failed');
     expect(document.execCommand).not.toHaveBeenCalled();
     focus.mockRestore();
+  });
+});
+
+describe('a row whose close was taken back', () => {
+  const answered = async (writeText = () => Promise.resolve()) => {
+    vi.useFakeTimers();
+    clipboard(writeText);
+    const rows = createLabelledRows({
+      rowActions: () => [{ id: 'copy', name: 'Copy link', hint: 'the address', keepOpen: true }],
+      onRowAction: (_id, _action, row) => void copyAction({ text: 'x' })(row),
+    });
+    const sheet = rows.openMenu('a', { title: 'A' });
+    const row = sheet.element.querySelector<HTMLButtonElement>('[data-action="copy"]')!;
+    row.click();
+    await vi.advanceTimersByTimeAsync(0);
+    return { sheet, row };
+  };
+
+  it('gets its words back on the next click or key, not while the pointer is down', async () => {
+    for (const use of [(at: Element) => (at as HTMLElement).click(), (at: Element) => at.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))]) {
+      const { sheet, row } = await answered();
+      const title = sheet.element.querySelector('h2')!;
+      title.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      expect(row.textContent).toBe('Copied');
+      use(title);
+      expect(row.textContent).toBe('Copy linkthe address');
+      sheet.close();
+    }
+  });
+
+  it('says it again when pressed again', async () => {
+    const { row } = await answered();
+    row.click();
+    expect(row.textContent).toBe('Copy linkthe address');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(row.textContent).toBe('Copied');
+  });
+});
+
+describe('the textarea path, where the place beside the pressed element will not do', () => {
+  const setup = (html: string) => {
+    document.body.innerHTML = html;
+    const copied: Node[] = [];
+    document.execCommand = vi.fn(() => (copied.push(document.activeElement!.parentNode!), true));
+    return copied;
+  };
+  const at = (selector: string) => document.querySelector(selector)!;
+
+  it('goes on to the body from a parent that cannot hold the focus, and from a canvas', async () => {
+    for (const html of ['<fieldset disabled><button></button></fieldset>', '<canvas><button></button></canvas>']) {
+      const copied = setup(html);
+      expect(await copyText('x', null, document, at('button'))).toBe('copied');
+      expect(copied).toEqual([document.body]);
+    }
+  });
+
+  it('stays in the dialog when the dialog itself was pressed', async () => {
+    const copied = setup('<dialog open></dialog>');
+    const focus = HTMLTextAreaElement.prototype.focus;
+    // Outside a modal dialog nothing takes the focus.
+    const inert = vi.spyOn(HTMLTextAreaElement.prototype, 'focus').mockImplementation(function (this: HTMLTextAreaElement) {
+      if (this.closest('dialog')) focus.call(this);
+    });
+    expect(await copyText('x', null, document, at('dialog'))).toBe('copied');
+    expect(copied).toEqual([at('dialog')]);
+    inert.mockRestore();
+  });
+
+  it('does not throw for the root element', async () => {
+    const copied = setup('');
+    expect(await copyText('x', null, document, document.documentElement)).toBe('copied');
+    expect(copied).toEqual([document.body]);
   });
 });
 

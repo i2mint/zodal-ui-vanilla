@@ -10,13 +10,15 @@ export const COPIED_MS = 1600;
 export type CopyOutcome = 'copied' | 'selected' | 'failed';
 
 /**
- * Where the textarea goes (a modal dialog makes the rest of the page inert): beside the element
- * pressed, else in the dialog with the focus or an open one, else in the body.
+ * Where the textarea may go, best first (a modal dialog makes the rest of the page inert): beside
+ * the element pressed, else in its dialog, else the one with the focus or an open one; else the body.
  */
-function copyHost(doc: Document, near: Element | null | undefined): Node {
-  if (near?.isConnected && near.parentNode) return near.parentNode;
+function copyHosts(doc: Document, near: Element | null | undefined): Node[] {
   const open = doc.querySelectorAll('dialog[open]');
-  return doc.activeElement?.closest('dialog[open]') ?? open[open.length - 1] ?? doc.body;
+  const dialog = near?.closest('dialog[open]') ?? doc.activeElement?.closest('dialog[open]') ?? open[open.length - 1];
+  const hosts: (Node | null | undefined)[] = [near?.isConnected ? near.parentNode : null, dialog, doc.body];
+  // Not the document itself, and not a canvas: what is inside one is not rendered, and copies nothing.
+  return [...new Set(hosts)].filter((host): host is Node => !!host && host.nodeType !== 9 && !(host as Element).closest?.('canvas'));
 }
 
 /** The element with the focus, followed into shadow roots. */
@@ -28,7 +30,7 @@ function focusedIn(doc: Document): HTMLElement | null {
 
 /**
  * The legacy copy path: a hidden, editable 16px textarea (iOS selects nothing in a read-only one).
- * `false` when the textarea could not take the focus: the command then reports success and copies nothing.
+ * `false` when the textarea could take the focus nowhere: the command then reports success and copies nothing.
  */
 function copyByCommand(text: string, doc: Document, near?: Element | null): boolean {
   const before = focusedIn(doc);
@@ -36,14 +38,20 @@ function copyByCommand(text: string, doc: Document, near?: Element | null): bool
   area.value = text;
   area.setAttribute('aria-hidden', 'true');
   Object.assign(area.style, { position: 'fixed', top: '0', left: '0', width: '1px', height: '1px', opacity: '0', fontSize: '16px' });
-  copyHost(doc, near).appendChild(area);
   try {
-    area.focus({ preventScroll: true });
-    if ((area.getRootNode() as Document | ShadowRoot).activeElement !== area) return false;
-    area.select();
-    area.setSelectionRange(0, text.length);
-    return typeof doc.execCommand === 'function' && doc.execCommand('copy');
-  } catch {
+    for (const host of copyHosts(doc, near)) {
+      try {
+        host.appendChild(area);
+        area.focus({ preventScroll: true });
+        // Hidden, disabled or inert there: the next place may do.
+        if ((area.getRootNode() as Document | ShadowRoot).activeElement !== area) continue;
+        area.select();
+        area.setSelectionRange(0, text.length);
+        return typeof doc.execCommand === 'function' && doc.execCommand('copy');
+      } catch {
+        continue;
+      }
+    }
     return false;
   } finally {
     area.remove();

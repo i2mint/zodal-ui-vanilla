@@ -107,6 +107,14 @@ export function openLabelSheet(options: LabelSheetOptions): LabelSheetHandle {
     used += 1;
     clearTimeout(closing);
   };
+  /** Rows showing an answer ("Copied") that was to close the menu: what puts each one's words back. */
+  const answered = new Set<() => void>();
+  // On a click or a key, never on `pointerdown`: a row that changes height under the finger moves
+  // the ones below, and another item is run.
+  const putBack = () => {
+    for (const restore of answered) restore();
+    answered.clear();
+  };
   // What a row that stays open says ("Copied"), for a screen reader: outside the buttons, whose insides are not announced.
   const status = el('div', { role: 'status', 'data-zodal-status': '' });
   Object.assign(status.style, { position: 'absolute', width: '1px', height: '1px', margin: '-1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' });
@@ -228,6 +236,8 @@ export function openLabelSheet(options: LabelSheetOptions): LabelSheetHandle {
 
   function actionItem(action: RowAction): HTMLElement {
     const text = el('span', { class: 'zodal-sheet-text' }, action.name, action.hint ? el('span', { class: 'zodal-sheet-hint' }, action.hint) : null);
+    const words = Array.from(text.childNodes);
+    const restore = () => text.replaceChildren(...words);
     const button: HTMLButtonElement = el('button', {
       type: 'button',
       class: 'zodal-sheet-item',
@@ -238,13 +248,14 @@ export function openLabelSheet(options: LabelSheetOptions): LabelSheetHandle {
         const pressedAt = used;
         options.onAction?.(action, {
           element: button,
-          setText: (words) => {
-            text.textContent = words;
+          setText: (said) => {
+            text.textContent = said;
             status.textContent = '';
-            status.textContent = words;
+            status.textContent = said;
           },
           close,
           closeAfter: (ms) => {
+            answered.add(restore);
             // Used since the press (a slow clipboard): leave the menu open.
             if (used !== pressedAt) return;
             clearTimeout(closing);
@@ -320,6 +331,7 @@ export function openLabelSheet(options: LabelSheetOptions): LabelSheetHandle {
   ) as HTMLDialogElement;
   // Anything else done in the menu (a press, typing) takes back a pending close.
   for (const type of ['pointerdown', 'keydown', 'input', 'click']) dialog.addEventListener(type, keepOpen, true);
+  for (const type of ['keydown', 'click']) dialog.addEventListener(type, putBack, true);
 
   // Escape (the dialog's own `cancel`), a press on the backdrop, and Up/Down between items.
   dialog.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
