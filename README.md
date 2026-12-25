@@ -33,8 +33,8 @@ for (const col of columns) {
   const field = collection.fieldAffordances[col.id];
   if (field) {
     const renderCell = registry.resolve(field, { mode: 'cell' });
-    const element = renderCell({ value: 'Alice', config: col, row: {} });
-    document.body.appendChild(element);
+    const element = renderCell?.({ value: 'Alice', config: col, row: {} });
+    if (element) document.body.appendChild(element);
   }
 }
 ```
@@ -59,14 +59,14 @@ for (const col of columns) {
 |----------|----------|-------------|
 | TextInput | string | Text input with label; a history button when the field has history |
 | TextareaInput | string + `editWidget: 'textarea'` | Multi-line text (`description`, `notes`... or declared); a history button when the field has history |
-
-**Changed in this version:** every free-text string field whose `editWidget` is `'textarea'` (which `@zodal/core` infers for names such as `description`, `notes`, `body`, or that you declare) now renders as a `<textarea>` (`TextareaInput`), with or without history. It used to render as a single-line `TextInput`. This matches zodal-ui-shadcn. To keep the old behaviour for a field, give it another `editWidget`, or register your own renderer above `PRIORITY.LIBRARY`.
 | NumberInput | number, int, float | Number input |
 | CheckboxInput | boolean | Checkbox with label |
 | SelectInput | enum | Dropdown with options |
 | DateInput | date | Date picker |
 | ReadOnlyInput | fallback (object, set, bigint, ...) | The value as text, read-only |
 | TagInput | array (`type: 'tags'`), or `editWidget: 'tags'` | Chip input: add with Enter or comma, remove with Backspace or a chip's button; options or `context.suggest` |
+
+**Changed in this version:** every free-text string field whose `editWidget` is `'textarea'` (which `@zodal/core` infers for names such as `description`, `notes`, `body`, or that you declare) now renders as a `<textarea>` (`TextareaInput`), with or without history. It used to render as a single-line `TextInput`. This matches zodal-ui-shadcn. To keep the old behaviour for a field, give it another `editWidget`, or register your own renderer above `PRIORITY.LIBRARY`.
 
 ### Filter Renderers (filtering)
 
@@ -163,7 +163,7 @@ import { createLabelledRows } from '@zodal/ui-vanilla';
 
 const rows = createLabelledRows({ save: (id, labels) => store.setLabels(id, labels), onChange: () => { rows.closeAll(); redraw(); } });
 list.append(rows.wrapRow(item.id, renderRow(item), { title: item.title }));
-toolbar.append(rows.filter(ids)); // Inbox · Archive · Saved · All, with counts
+header.append(rows.filter(ids)); // Inbox · Archive · Saved · All, with counts
 ```
 
 The default scheme is Archive (Done, Stale, Filed, Noise) and Saved (Pinned, Follow up); pass your own families with `scheme`. With no bundler, load `dist/labelled-rows.iife.js` (about 39 KB, no Zod), which defines `ZodalLabelledRows`. `apply`, `remove` and `toggle` take one id or several (one change, one undo). The options, the keys, the styling properties and the accessibility contract: [docs/labelled-rows.md](docs/labelled-rows.md).
@@ -230,7 +230,7 @@ const history = createFieldHistory({
 });
 const ctx = { mode: 'form', history };
 const render = registry.resolve(formFieldAffordance(fa, config), ctx);
-form.append(render({ field: { value, onChange }, config, context: ctx }));
+if (render) form.append(render({ field: { value, onChange }, config, context: ctx }));
 ```
 
 - The button (lucide's `rotate-ccw-clock`, inline) is hidden while the history is empty, and named "<label> history".
@@ -258,7 +258,7 @@ import { createVanillaRegistry, optionsFieldAffordance } from '@zodal/ui-vanilla
 const registry = createVanillaRegistry();
 for (const f of fields) {
   const render = registry.resolve(optionsFieldAffordance(f), { mode: 'form' });
-  form.append(render({ config: f, field: { value: options[f.name], onChange: (v) => (options[f.name] = v) } }));
+  if (render) form.append(render({ config: f, field: { value: options[f.name], onChange: (v) => (options[f.name] = v) } }));
 }
 ```
 
@@ -302,9 +302,9 @@ All elements use `.zodal-*` CSS class names. Style them however you want:
 <script type="importmap">
 { "imports": {
   "zod": "https://esm.sh/zod@4",
-  "@zodal/core": "https://esm.sh/@zodal/core@0.2.6",
-  "@zodal/ui": "https://esm.sh/@zodal/ui@0.2.6",
-  "@zodal/ui-vanilla": "https://esm.sh/@zodal/ui-vanilla@0.3.0"
+  "@zodal/core": "https://esm.sh/@zodal/core@0.2",
+  "@zodal/ui": "https://esm.sh/@zodal/ui@0.2",
+  "@zodal/ui-vanilla": "https://esm.sh/@zodal/ui-vanilla@0.5"
 }}
 </script>
 <script type="module">
