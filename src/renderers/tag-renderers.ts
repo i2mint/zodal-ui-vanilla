@@ -37,9 +37,13 @@ import {
   type SuggestionState,
   type TagOption,
   type SuggestionSource,
+  type TagMessages,
   type TagSettings,
   type VocabularyOption,
 } from '@zodal/ui';
+
+/** The settings a tag widget is made with: each one, and each message, that is not given is the default. */
+type TagWidgetSettings = Partial<Omit<TagSettings, 'messages'>> & { messages?: Partial<TagMessages> };
 
 // ============================================================================
 // The chip combobox (shared by the form input and the type-ahead filter)
@@ -354,8 +358,8 @@ function createTagCombobox(o: TagComboboxOptions): HTMLElement {
  * A chip input for `type: 'tags'` form fields. Writes an array back through
  * `field.onChange`, with each option's `raw` (numbers stay numbers).
  */
-export function createTagInput(settings: Partial<TagSettings> = {}) {
-  const s = resolveTagSettings(settings);
+export function createTagInput(settings: TagWidgetSettings = {}) {
+  const s = resolveTagSettings(settings as Partial<TagSettings>);
   return function tagInput({ field, config, context }: FormFieldProps): HTMLElement {
     const helpId = config.helpText ? `${config.name}-help` : undefined;
     return el('div', { class: 'zodal-field zodal-field-tags' },
@@ -422,10 +426,10 @@ export function fromContainsAllFilter(value: unknown): unknown[] {
  * `suggest`), give a type-ahead chip input.
  */
 export function createChipFilter(
-  settings: Partial<TagSettings> = {},
+  settings: TagWidgetSettings = {},
   { match, allOf = DEFAULT_ALL_OF_CAPTION }: { match?: ChipFilterMatch; allOf?: string } = {},
 ) {
-  const s = resolveTagSettings(settings);
+  const s = resolveTagSettings(settings as Partial<TagSettings>);
   return function chipFilter({ field, config, context }: FilterFieldProps): HTMLElement {
     // Unless fixed by the factory, the field's own filter type decides: `containsAll` is AND.
     const all = (match ?? ((config as { filterType?: string }).filterType === 'containsAll' ? 'all' : 'any')) === 'all';
@@ -493,8 +497,8 @@ export const chipFilterAll = createChipFilter({}, { match: 'all' });
  * rest as one "+N" chip whose title and accessible name list them. Visually
  * hidden ", " separators keep copied text and screen-reader output readable.
  */
-export function createChipCell(settings: Partial<TagSettings> = {}) {
-  const s = resolveTagSettings(settings);
+export function createChipCell(settings: TagWidgetSettings = {}) {
+  const s = resolveTagSettings(settings as Partial<TagSettings>);
   return function chipCell({ value, config }: CellProps): HTMLElement {
     const label = (v: unknown) => optionOf(config, v)?.label ?? tagKey(v);
     const list = Array.isArray(value) || value instanceof Set ? toValueList(value) : null;
